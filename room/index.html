@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>3D 미니 방</title>
+<meta name="description" content="가구를 골라 놓고 끌어서 옮기며 내 방을 3D 미니어처로 꾸미는 페이지.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fffdf6,#14120e);--ink:light-dark(#1d1a12,#f6efd9);--soft:light-dark(#6b6250,#b9ae92);--line:light-dark(#1d1a12,#f6efd9);--card:light-dark(#fff3c4,#2a261c);--red:#ff5a36;--yel:#ffd84d}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:1240px;margin:0 auto;padding:0 16px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:18px 0 10px}
+header .wrap{display:flex;flex-wrap:wrap;gap:6px 20px;align-items:end;justify-content:space-between}
+.back{width:100%;font-weight:600;color:var(--ink)}
+h1{font-size:clamp(34px,6vw,52px)}
+header p{margin:0;color:var(--soft);font-size:15px}
+</style>
+<header><div class="wrap">
+  <a class="back" href="../">← 작품 목록</a>
+  <h1>3D 미니 방</h1>
+  <p>가구를 눌러서 놓고, 가구를 끌면 옮겨져. 빈 곳을 끌면 방이 돌아가.</p>
+</div></header>
+
+<style>
+.bar{display:flex;gap:8px;overflow-x:auto;padding:6px 0 12px;scrollbar-width:thin}
+.bar button{flex:none;min-height:44px;padding:0 14px;border:2px solid var(--line);border-radius:999px;background:var(--yel);color:#1d1a12;font-weight:700}
+.bar button:hover{background:var(--red);color:#fff}
+</style>
+<div class="wrap"><div class="bar" id="bar" aria-label="가구 추가"></div></div>
+
+<style>
+#stage{position:relative;max-width:1240px;margin:0 auto;height:min(68vh,680px);min-height:380px;touch-action:none;user-select:none;border-block:3px solid var(--line);background:linear-gradient(light-dark(#ffe9a8,#221e15),light-dark(#fff8dc,#14120e))}
+#stage canvas{display:block;width:100%;height:100%}
+#sel{position:absolute;left:12px;top:12px;display:none;gap:8px;align-items:center;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:4px 4px 4px 14px;font-weight:700}
+#sel.on{display:flex}
+#sel button{min-height:40px;padding:0 14px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);font-weight:700}
+#sel button.del{background:var(--red);color:#fff}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-family:Jua,sans-serif;font-size:22px;color:var(--soft)}
+</style>
+<div id="stage" aria-label="꾸밀 수 있는 3D 방">
+  <div id="load">방 만드는 중…</div>
+  <div id="sel"><span id="selName"></span><button id="rot">돌리기</button><button id="del" class="del">빼기</button></div>
+</div>
+
+<style>
+.opts{display:flex;flex-wrap:wrap;gap:14px 28px;padding-block:16px 40px;align-items:center}
+.opts b{margin-right:8px}
+.sw{display:inline-flex;gap:8px;vertical-align:middle}
+.sw button{width:44px;height:44px;border-radius:50%;border:3px solid var(--line)}
+.sw button[aria-pressed=true]{box-shadow:0 0 0 3px var(--bg),0 0 0 6px var(--red)}
+.reset{min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font-weight:700;margin-left:auto}
+.opts small{width:100%;color:var(--soft)}
+</style>
+<div class="wrap opts">
+  <div><b>벽</b><span class="sw" id="wallSw"></span></div>
+  <div><b>바닥</b><span class="sw" id="floorSw"></span></div>
+  <button class="reset" id="reset">처음 방으로</button>
+  <small>꾸민 방은 이 브라우저에 자동으로 저장돼. 키보드: R 돌리기, Delete 빼기.</small>
+</div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const stage=document.getElementById('stage');
+if(!window.THREE){document.getElementById('load').textContent='3D를 불러오지 못했어. 새로고침해 줘.'}
+else{
+document.getElementById('load').remove();
+const T=THREE,KEY='mini-room-v1',HALF=5;
+const M=(c,r=.7,m=0)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+const B=(w,h,d,c,x=0,y=0,z=0,r)=>{const m=new T.Mesh(new T.BoxGeometry(w,h,d),M(c,r));m.position.set(x,y,z);return m};
+const C=(rt,rb,h,c,x=0,y=0,z=0,seg=20)=>{const m=new T.Mesh(new T.CylinderGeometry(rt,rb,h,seg),M(c));m.position.set(x,y,z);return m};
+const S=(r,c,x,y,z)=>{const m=new T.Mesh(new T.SphereGeometry(r,16,12),M(c,.8));m.position.set(x,y,z);return m};
+const legs=(g,w,d,h,c,t=.08)=>{for(const sx of[-1,1])for(const sz of[-1,1])g.add(B(t,h,t,c,sx*(w/2-t),h/2,sz*(d/2-t)))};
+
+/* 가구 정의: w,d = 바닥 크기 */
+const KINDS={
+ bed:{name:'침대',w:2.2,d:3.2,make(g){g.add(B(2.2,.45,3.2,0x9a6b44,0,.225,0));g.add(B(2.05,.3,3,0xfdfbf5,0,.6,.05));g.add(B(2.1,.12,1.9,0x6fa8dc,0,.79,.55));g.add(B(.8,.18,.5,0xffffff,-.5,.84,-1.15));g.add(B(.8,.18,.5,0xffffff,.5,.84,-1.15));g.add(B(2.2,1.1,.14,0x8a5d38,0,.55,-1.55))}},
+ desk:{name:'책상',w:2,d:1,make(g){g.add(B(2,.08,1,0xd9b48a,0,.86,0));legs(g,2,1,.82,0x5b4636);g.add(B(.9,.55,.06,0x222222,0,1.22,-.25));g.add(B(.08,.3,.08,0x333333,0,.98,-.25));g.add(B(.7,.03,.25,0x444444,0,.91,.2));g.add(C(.07,.07,.18,0xff5a36,.75,.99,-.1,12))}},
+ chair:{name:'의자',w:.8,d:.8,make(g){g.add(B(.8,.08,.8,0xff5a36,0,.5,0));legs(g,.8,.8,.48,0x3a3a3a,.06);g.add(B(.8,.7,.08,0xff5a36,0,.9,.36))}},
+ shelf:{name:'책장',w:1.6,d:.5,make(g){g.add(B(1.6,.06,.5,0xe8d3b0,0,.03,0));g.add(B(1.6,.06,.5,0xe8d3b0,0,2.37,0));g.add(B(.06,2.4,.5,0xe8d3b0,-.77,1.2,0));g.add(B(.06,2.4,.5,0xe8d3b0,.77,1.2,0));g.add(B(1.6,2.4,.04,0xd8c09a,0,1.2,-.23));
+   const cols=[0xff5a36,0xffd84d,0x5b8def,0x4caf7a,0x8d5bd1,0x1d1a12];
+   for(let s=0;s<3;s++){const y=.06+s*.78;g.add(B(1.5,.05,.46,0xe8d3b0,0,y+.025,0));let x=-.68;let i=s*2;while(x<.6){const w=.08+((i*37)%5)*.02,h=.4+((i*13)%4)*.07;g.add(B(w,h,.34,cols[i%6],x+w/2,y+.05+h/2,0));x+=w+.02;i++}}}},
+ sofa:{name:'소파',w:2.4,d:1,make(g){g.add(B(2.4,.45,1,0x4caf7a,0,.3,0));g.add(B(2.4,.7,.25,0x3f9a6a,0,.75,-.38));g.add(B(.25,.6,1,0x3f9a6a,-1.08,.55,0));g.add(B(.25,.6,1,0x3f9a6a,1.08,.55,0));g.add(B(.5,.4,.15,0xffd84d,-.55,.75,-.18));legs(g,2.3,.9,.08,0x333333)}},
+ wardrobe:{name:'옷장',w:1.8,d:.7,make(g){g.add(B(1.8,2.8,.7,0xf3efe6,0,1.4,0,.5));g.add(B(.02,2.7,.02,0xb9b2a2,0,1.4,.36));g.add(B(.05,.4,.05,0x777777,-.12,1.5,.37));g.add(B(.05,.4,.05,0x777777,.12,1.5,.37))}},
+ plant:{name:'화분',w:.7,d:.7,make(g){g.add(C(.3,.22,.5,0xd8734a,0,.25,0));g.add(C(.28,.28,.04,0x5b3a22,0,.5,0));[[0,.95,0,.32],[.18,.8,.1,.25],[-.17,.85,-.05,.26],[.05,1.2,-.08,.22]].forEach(([x,y,z,r])=>g.add(S(r,0x3f9a55,x,y,z)))}},
+ lamp:{name:'스탠드',w:.5,d:.5,make(g){g.add(C(.25,.25,.05,0x333333,0,.025,0));g.add(C(.03,.03,1.6,0x333333,0,.82,0,8));const sh=C(.15,.32,.35,0xffe8a0,0,1.7,0);sh.material.emissive=new T.Color(0xffc94d);sh.material.emissiveIntensity=.6;g.add(sh)}},
+ rug:{name:'러그',w:3,d:2,make(g){g.add(B(3,.03,2,0xffd84d,0,.015,0,.95));g.add(B(2.6,.035,1.6,0xff5a36,0,.018,0,.95));g.add(B(2.2,.04,1.2,0xffd84d,0,.02,0,.95))}},
+ tv:{name:'TV장',w:2,d:.6,make(g){g.add(B(2,.5,.6,0x5b4636,0,.25,0));g.add(B(1.6,.9,.06,0x111111,0,1,-.05));g.add(B(1.5,.8,.01,0x2b4a7a,0,1,-.01,.2))}},
+ cat:{name:'고양이',w:.7,d:.5,make(g){const body=S(.28,0xf0a040,0,.24,0);body.scale.set(1.3,.8,1);g.add(body);g.add(S(.17,0xf0a040,.32,.42,0));for(const z of[-.08,.08]){const e=new T.Mesh(new T.ConeGeometry(.06,.12,4),M(0xf0a040));e.position.set(.34,.6,z);g.add(e)}const t=C(.04,.04,.45,0xf0a040,-.4,.38,0,8);t.rotation.z=.7;g.add(t)}}
+};
+
+const START=[{k:'rug',x:.6,z:.8,r:0},{k:'bed',x:-3.7,z:-3.2,r:0},{k:'desk',x:1.6,z:-4.35,r:0},{k:'chair',x:1.6,z:-3.4,r:2},{k:'shelf',x:-4.6,z:1.2,r:1},{k:'plant',x:4.4,z:-4.4,r:0},{k:'lamp',x:-2.1,z:-4.6,r:0},{k:'cat',x:.4,z:.9,r:1}];
+const WALLS=[0xfff3d6,0xcfe6ff,0xcdeedd,0xffd6e0],FLOORS=[0xc8935e,0x9e9a94,0xe7d2ad];
+
+/* 장면 */
+const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;renderer.outputEncoding=T.sRGBEncoding;
+stage.prepend(renderer.domElement);
+const scene=new T.Scene(),camera=new T.PerspectiveCamera(40,1,.1,200);
+scene.add(new T.HemisphereLight(0xfff6e0,0x7a6a50,.8));
+const sun=new T.DirectionalLight(0xffffff,.8);sun.position.set(6,12,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);Object.assign(sun.shadow.camera,{left:-8,right:8,top:8,bottom:-8,near:1,far:40});sun.shadow.bias=-.0005;scene.add(sun);
+
+const floorMat=M(FLOORS[0],.8),wallMat=M(WALLS[0],.9);
+const floor=B(10,.2,10,0,0,-.1,0);floor.material=floorMat;floor.receiveShadow=true;scene.add(floor);
+for(let i=-4;i<5;i++){const l=B(.02,.01,10,0x000000,i,.002,0);l.material.transparent=true;l.material.opacity=.08;scene.add(l)}
+const back=B(10.2,5,.2,0,-.1,2.5,-5.1);back.material=wallMat;back.receiveShadow=true;scene.add(back);
+const left=B(.2,5,10,0,-5.1,2.5,0);left.material=wallMat;left.receiveShadow=true;scene.add(left);
+scene.add(B(10,.25,.06,0xffffff,0,.125,-4.98),B(.06,.25,10,0xffffff,-4.98,.125,0));
+const win=new T.Group();win.add(B(2.6,1.8,.08,0xffffff,0,0,0),B(2.4,1.6,.1,0x9fd3ff,0,0,0,.2),B(.06,1.6,.12,0xffffff,0,0,0),B(2.4,.06,.12,0xffffff,0,0,0));win.position.set(1.6,3.1,-4.98);scene.add(win);
+const frame=new T.Group();frame.add(B(.08,1.1,1.4,0x1d1a12),B(.1,.9,1.2,0xff5a36));frame.children[1].position.x=.02;frame.position.set(-4.95,2.8,-1.5);scene.add(frame);
+
+/* 상태 */
+let items=[],sel=null,state={wall:0,floor:0};
+const selBox=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1,.02,1)),new T.LineBasicMaterial({color:0xff5a36}));selBox.visible=false;scene.add(selBox);
+function foot(it){const k=KINDS[it.k];return it.r%2?[k.d,k.w]:[k.w,k.d]}
+function clamp(it){const[w,d]=foot(it);it.x=Math.min(HALF-w/2,Math.max(-HALF+w/2,it.x));it.z=Math.min(HALF-d/2,Math.max(-HALF+d/2,it.z))}
+function place(it){clamp(it);it.g.position.set(it.x,0,it.z);it.g.rotation.y=-it.r*Math.PI/2;if(it===sel)showSel()}
+function add(k,x,z,r){const g=new T.Group();KINDS[k].make(g);g.traverse(o=>{if(o.isMesh){o.castShadow=k!=='rug';o.receiveShadow=true}});const it={k,x,z,r,g};g.userData.it=it;scene.add(g);items.push(it);place(it);return it}
+function remove(it){scene.remove(it.g);items=items.filter(i=>i!==it);if(sel===it)select(null);save()}
+function showSel(){const[w,d]=foot(sel);selBox.scale.set(w+.15,1,d+.15);selBox.position.set(sel.x,.03,sel.z);selBox.visible=true}
+const selEl=document.getElementById('sel');
+function select(it){sel=it;if(it){showSel();document.getElementById('selName').textContent=KINDS[it.k].name;selEl.classList.add('on')}else{selBox.visible=false;selEl.classList.remove('on')}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({wall:state.wall,floor:state.floor,items:items.map(({k,x,z,r})=>({k,x:+x.toFixed(2),z:+z.toFixed(2),r}))}))}catch(e){}}
+function setColors(){wallMat.color.setHex(WALLS[state.wall]);floorMat.color.setHex(FLOORS[state.floor]);
+  document.querySelectorAll('#wallSw button').forEach((b,i)=>b.setAttribute('aria-pressed',i===state.wall));
+  document.querySelectorAll('#floorSw button').forEach((b,i)=>b.setAttribute('aria-pressed',i===state.floor))}
+function load(data){items.slice().forEach(i=>scene.remove(i.g));items=[];select(null);
+  state.wall=data.wall|0;state.floor=data.floor|0;(data.items||[]).forEach(i=>{if(KINDS[i.k])add(i.k,+i.x||0,+i.z||0,(i.r|0)%4)});setColors()}
+let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+load(saved&&Array.isArray(saved.items)?saved:{items:START});
+
+/* 버튼 */
+const hex=n=>'#'+n.toString(16).padStart(6,'0');
+document.getElementById('bar').innerHTML=Object.entries(KINDS).map(([k,v])=>`<button data-k="${k}">+ ${v.name}</button>`).join('');
+document.getElementById('bar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const it=add(b.dataset.k,(Math.random()-.5)*2,(Math.random()-.5)*2+1,0);select(it);save()};
+document.getElementById('wallSw').innerHTML=WALLS.map((c,i)=>`<button aria-label="벽 색 ${i+1}" style="background:${hex(c)}"></button>`).join('');
+document.getElementById('floorSw').innerHTML=FLOORS.map((c,i)=>`<button aria-label="바닥 색 ${i+1}" style="background:${hex(c)}"></button>`).join('');
+document.querySelectorAll('#wallSw button').forEach((b,i)=>b.onclick=()=>{state.wall=i;setColors();save()});
+document.querySelectorAll('#floorSw button').forEach((b,i)=>b.onclick=()=>{state.floor=i;setColors();save()});
+setColors();
+const rotate=()=>{if(!sel)return;sel.r=(sel.r+1)%4;place(sel);save()};
+document.getElementById('rot').onclick=rotate;
+document.getElementById('del').onclick=()=>sel&&remove(sel);
+document.getElementById('reset').onclick=()=>{load({items:START});save()};
+addEventListener('keydown',e=>{if(e.target.closest('input,textarea'))return;if(e.key==='r'||e.key==='R')rotate();if((e.key==='Delete'||e.key==='Backspace')&&sel){e.preventDefault();remove(sel)}if(e.key==='Escape')select(null)});
+
+/* 조작: 가구 끌기 / 빈 곳 끌어 회전 */
+const cam={th:.7,ph:.95,r:19},target=new T.Vector3(-.5,1,-.5);
+const ray=new T.Raycaster(),ndc=new T.Vector2(),plane=new T.Plane(new T.Vector3(0,1,0),0),hit=new T.Vector3();
+let drag=null,orbit=null,moved=false;const pts=new Map();let pinch=0;
+function toNdc(e){const r=stage.getBoundingClientRect();ndc.set((e.clientX-r.left)/r.width*2-1,-(e.clientY-r.top)/r.height*2+1);ray.setFromCamera(ndc,camera)}
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('#sel'))return;stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});moved=false;
+  if(pts.size>1){drag=null;orbit=null;return}
+  toNdc(e);const h=ray.intersectObjects(items.map(i=>i.g),true)[0];
+  if(h){let o=h.object;while(o&&!o.userData.it)o=o.parent;const it=o.userData.it;select(it);ray.ray.intersectPlane(plane,hit);drag={it,dx:it.x-hit.x,dz:it.z-hit.z}}
+  else orbit={x:e.clientX,y:e.clientY}});
+stage.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;
+  if(pts.size===2){p.x=e.clientX;p.y=e.clientY;const[a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)cam.r=Math.min(30,Math.max(9,cam.r*pinch/d));pinch=d;return}
+  if(Math.hypot(e.clientX-p.x,e.clientY-p.y)>3)moved=true;
+  if(drag){toNdc(e);if(ray.ray.intersectPlane(plane,hit)){drag.it.x=hit.x+drag.dx;drag.it.z=hit.z+drag.dz;place(drag.it)}}
+  else if(orbit){cam.th=Math.min(1.5,Math.max(.05,cam.th-(e.clientX-orbit.x)*.006));cam.ph=Math.min(1.35,Math.max(.25,cam.ph-(e.clientY-orbit.y)*.005));orbit.x=e.clientX;orbit.y=e.clientY}});
+const up=e=>{pts.delete(e.pointerId);pinch=0;if(drag)save();if(orbit&&!moved)select(null);drag=null;orbit=null};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('wheel',e=>{e.preventDefault();cam.r=Math.min(30,Math.max(9,cam.r*(1+e.deltaY*.001)))},{passive:false});
+
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;camera.fov=w<600?55:40;camera.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(stage);size();
+(function loop(){camera.position.set(target.x+cam.r*Math.sin(cam.ph)*Math.sin(cam.th),target.y+cam.r*Math.cos(cam.ph),target.z+cam.r*Math.sin(cam.ph)*Math.cos(cam.th));camera.lookAt(target);renderer.render(scene,camera);requestAnimationFrame(loop)})();
+}
+}
+</script>
+</body>
+</html>
