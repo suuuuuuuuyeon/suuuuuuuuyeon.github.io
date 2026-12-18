@@ -29,7 +29,7 @@ header p{margin:6px 0 0;color:var(--soft)}
 <header><div class="wrap">
   <a class="back" href="../">← 작품 목록</a>
   <h1>집중 숲 타이머</h1>
-  <p>나무 10종류 중 하나를 골라 시작을 누르면 자라기 시작해. 끝까지 집중하면 오늘의 숲에 심어지고, 중간에 포기하면 시들어.</p>
+  <p>10분부터 120분까지, 오래 집중할수록 더 멋진 나무가 자라. 끝까지 집중하면 오늘의 숲에 심어지고, 중간에 포기하면 시들어.</p>
 </div></header>
 
 <style>
@@ -37,12 +37,18 @@ header p{margin:6px 0 0;color:var(--soft)}
 .scene{background:linear-gradient(var(--sky) 62%,transparent 62%);display:grid;place-items:center;padding:20px;position:relative}
 #tree{width:min(100%,384px);aspect-ratio:1}
 #stageName{position:absolute;left:16px;top:14px;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:2px 12px;font-weight:700;font-size:14px}
-.panel{padding:26px 26px 24px;display:flex;flex-direction:column;gap:18px;justify-content:center}
+.panel{padding:26px 26px 24px;display:flex;flex-direction:column;gap:16px;justify-content:center}
 #time{font-family:"Press Start 2P",monospace;font-size:clamp(40px,7vw,64px);line-height:1;letter-spacing:-2px}
 .bar{height:16px;border:3px solid var(--line);border-radius:999px;overflow:hidden;background:var(--bg)}
 .bar i{display:block;height:100%;width:0;background:var(--green)}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .row b{width:100%;font-size:14px;color:var(--soft)}
+#mins .chip{padding:0 12px}
+.chip small{margin-left:6px;font-size:12px;font-weight:600;opacity:.7}
+.chip.lock{border-style:dashed}
+.grades{display:flex;flex-wrap:wrap;gap:6px;margin:-8px 0 0;font-size:13px;font-weight:700;color:var(--soft)}
+.grades span{padding:2px 10px;border-radius:999px;background:var(--bg)}
+.grades span.on{background:var(--green);color:#fff}
 .chip{min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font-weight:700}
 .chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
 .chip:disabled{opacity:.45;cursor:not-allowed}
@@ -59,8 +65,9 @@ header p{margin:6px 0 0;color:var(--soft)}
     <div class="panel">
       <div id="time">25:00</div>
       <div class="bar"><i id="prog"></i></div>
-      <div class="row" id="mins"><b>집중 시간</b></div>
-      <div class="row" id="kinds"><b>키울 나무</b></div>
+      <div class="row" id="mins"><b>집중 시간 · 길게 할수록 더 멋진 나무가 자라</b></div>
+      <p class="grades" id="grades"></p>
+      <div class="row" id="kinds"><b>키울 나무 · 오래 할수록 더 많은 나무가 열려</b></div>
       <div class="row"><button class="go" id="go">집중 시작</button></div>
       <p id="msg" role="status"></p>
     </div>
@@ -74,8 +81,8 @@ header p{margin:6px 0 0;color:var(--soft)}
 .stats{display:flex;gap:22px;flex-wrap:wrap}
 .stats div{font-weight:700}
 .stats span{display:block;font-family:"Press Start 2P",monospace;font-size:22px;color:var(--green);margin-top:4px}
-#grove{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;background:linear-gradient(transparent 70%,var(--leaf) 70%);border-bottom:6px solid var(--green);padding:10px 0 0;min-height:110px}
-#grove figure{margin:0;text-align:center;font-size:13px;color:var(--soft)}
+#grove{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:8px;background:linear-gradient(transparent 70%,var(--leaf) 70%);border-bottom:6px solid var(--green);padding:10px 0 0;min-height:110px}
+#grove figure{margin:0;text-align:center;font-size:13px;color:var(--soft);white-space:nowrap}
 #grove canvas{width:100%;aspect-ratio:1;display:block}
 .empty{grid-column:1/-1;align-self:center;text-align:center;color:var(--soft);font-weight:600}
 .clear{margin-top:14px;min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font-weight:700}
@@ -94,18 +101,20 @@ header p{margin:6px 0 0;color:var(--soft)}
 <script>
 {
 const KEY='focus-forest-v1',SPEED=Math.max(1,+new URLSearchParams(location.search).get('speed')||1);
-const MINS=[15,25,50];
+const MINS=[10,15,20,25,30,40,50,60,90,120];
+const GRADES=[{name:'아기 나무',from:10,size:.74},{name:'튼튼한 나무',from:20,size:.9},{name:'멋진 나무',from:40,size:1},{name:'전설의 나무',from:90,size:1.13}];
+const gradeOf=m=>m>=90?3:m>=40?2:m>=20?1:0;
 const KINDS={
- apple:{name:'사과나무',type:'round',leaf:'#3f9a55',bark:'#7a4f2a',deco:'fruit',dc:'#e8392b'},
- cherry:{name:'벚꽃나무',type:'round',leaf:'#ffaec6',bark:'#6b3f2a',deco:'flower',dc:'#ffffff'},
- maple:{name:'단풍나무',type:'round',leaf:'#e0502b',bark:'#6b4128',deco:'fall',dc:'#ffa14d'},
- ginkgo:{name:'은행나무',type:'oval',leaf:'#f2c230',bark:'#7a5a3a',deco:'fall',dc:'#ffe27a'},
- citrus:{name:'귤나무',type:'round',leaf:'#2f8a4a',bark:'#6b4a2b',deco:'fruit',dc:'#ff9a1f'},
- birch:{name:'자작나무',type:'birch',leaf:'#8fcf5a',bark:'#eeeae0',deco:'fall',dc:'#c8ec8a'},
- willow:{name:'버드나무',type:'willow',leaf:'#7cc26a',bark:'#6b5a40',deco:null},
- pine:{name:'소나무',type:'pine',leaf:'#2e7d4a',bark:'#6b4128',deco:'cone',dc:'#8a5a2b'},
- xmas:{name:'크리스마스트리',type:'pine',leaf:'#1f6e43',bark:'#6b4128',deco:'xmas'},
- palm:{name:'야자수',type:'palm',leaf:'#4caf50',bark:'#b0844f',deco:'coco',dc:'#6b4a2b'}};
+ apple:{need:10,name:'사과나무',type:'round',leaf:'#3f9a55',bark:'#7a4f2a',deco:'fruit',dc:'#e8392b'},
+ cherry:{need:25,name:'벚꽃나무',type:'round',leaf:'#ffaec6',bark:'#6b3f2a',deco:'flower',dc:'#ffffff'},
+ maple:{need:10,name:'단풍나무',type:'round',leaf:'#e0502b',bark:'#6b4128',deco:'fall',dc:'#ffa14d'},
+ ginkgo:{need:25,name:'은행나무',type:'oval',leaf:'#f2c230',bark:'#7a5a3a',deco:'fall',dc:'#ffe27a'},
+ citrus:{need:25,name:'귤나무',type:'round',leaf:'#2f8a4a',bark:'#6b4a2b',deco:'fruit',dc:'#ff9a1f'},
+ birch:{need:10,name:'자작나무',type:'birch',leaf:'#8fcf5a',bark:'#eeeae0',deco:'fall',dc:'#c8ec8a'},
+ willow:{need:40,name:'버드나무',type:'willow',leaf:'#7cc26a',bark:'#6b5a40',deco:null},
+ pine:{need:10,name:'소나무',type:'pine',leaf:'#2e7d4a',bark:'#6b4128',deco:'cone',dc:'#8a5a2b'},
+ xmas:{need:60,name:'크리스마스트리',type:'pine',leaf:'#1f6e43',bark:'#6b4128',deco:'xmas'},
+ palm:{need:40,name:'야자수',type:'palm',leaf:'#4caf50',bark:'#b0844f',deco:'coco',dc:'#6b4a2b'}};
 const STAGES=['씨앗','새싹','어린 나무','쑥쑥','거의 다 컸어','다 컸다!'];
 
 /* ---------- 픽셀 나무 (64x64) ---------- */
@@ -168,18 +177,20 @@ const SHAPES={
       if(Math.round(t*Ln*2.5)%3===0&&t>.15)for(let d=2;d<4;d++)if(yi+d<W&&yi+d>=0)L[(yi+d)*W+xi]=1}}
   ellipse(L,top.x,top.y,2.2,1.6,R);o.crown=top;paintLeaves(B,L,leaf,R,o.dead);deco(B,L,o)}};
 SHAPES.oval=SHAPES.round;
-function outline(B){const out=[];for(let y=0;y<W;y++)for(let x=0;x<W;x++){const i=y*W+x;if(B.t[i]&&B.t[i]!==6)continue;
-  for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const t=B.at(x+a,y+b);if(t>=1&&t<=3){out.push([i,mix(B.c[(y+b)*W+x+a],-.58)]);break}}}
+function outline(B,gold){const out=[];for(let y=0;y<W;y++)for(let x=0;x<W;x++){const i=y*W+x;if(B.t[i]&&B.t[i]!==6)continue;
+  for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const t=B.at(x+a,y+b);if(t>=1&&t<=3){out.push([i,gold&&t===2?((x+y)%3?'#ffcf3d':'#fff3a0'):mix(B.c[(y+b)*W+x+a],-.58)]);break}}}
   for(const[i,c]of out){B.c[i]=c;B.t[i]=5}}
-function draw(ctx,kind,stage,dead,seed=0){const k=KINDS[kind]||KINDS.apple,R=rng(seed*7919+kind.length*131+stage*17+1),B=new Buf(),cx=32,base=56;
+function draw(ctx,kind,stage,dead,seed=0,grade=1){const G=GRADES[grade]||GRADES[1];const k=KINDS[kind]||KINDS.apple,R=rng(seed*7919+kind.length*131+stage*17+1),B=new Buf(),cx=32,base=56;
   ground(B,cx,base);const leaf=dead?'#9c8255':k.leaf,bark=dead?'#6e5a44':k.bark;
   if(stage===0){for(const[x,y,c]of[[31,55,'#8a5a2b'],[32,55,'#6b4128'],[33,55,'#5a3620'],[31,54,'#b07a40'],[32,54,'#8a5a2b'],[32,53,'#a8743c']])B.set(x,y,c,1)}
   else if(stage===1){for(let y=base;y>base-8;y--)B.set(cx,y,dead?bark:'#4f9a33',1);
     for(const[x,y]of[[cx-1,base-6],[cx-2,base-6],[cx-3,base-7],[cx-2,base-7],[cx-4,base-7],[cx+1,base-8],[cx+2,base-8],[cx+3,base-9],[cx+2,base-9],[cx+4,base-9]])B.set(x,y,dead?leaf:'#5cb33f',2);
     B.set(cx-3,base-8,dead?leaf:'#8fdc5f',2);B.set(cx+3,base-10,dead?leaf:'#8fdc5f',2)}
-  else{const o={cx,base,s:[0,0,.38,.6,.82,1][stage],R,leaf,bark,dead,k,full:stage>=4&&!dead,many:stage===5};SHAPES[k.type](B,o);
+  else{const o={cx,base,s:[0,0,.38,.6,.82,1][stage]*G.size,R,leaf,bark,dead,k,full:stage>=4&&!dead&&(grade>0||stage===5),many:stage===5&&grade>0};SHAPES[k.type](B,o);
+    if(stage===5&&!dead&&grade>=2){const n=grade===3?14:7;for(let i=0;i<n;i++){let x,y,tries=0;do{x=6+R()*52|0;y=4+R()*44|0;tries++}while(B.at(x,y)&&tries<40);if(B.at(x,y))continue;const c=grade===3?(i%2?'#ffe066':'#ffffff'):'#ffffff';B.set(x,y,c,6);if(i%2){for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]])if(!B.at(x+a,y+b))B.set(x+a,y+b,mix(c,-.15),6)}}}
+    if(stage===5&&!dead&&grade>=2){const fl=grade===3?['#ff6f96','#ffffff','#ffd84d','#8fd0ff']:['#ffffff','#ff9fb8'];for(let i=0;i<(grade===3?9:5);i++){const x=cx-15+R()*30|0;B.set(x,base-1-(R()<.4?1:0),fl[i%fl.length],6)}}
     if(dead)for(let i=0;i<8;i++)B.set(cx-14+R()*28,base-1-(R()<.3?1:0),leaf,6)}
-  outline(B);ctx.clearRect(0,0,W,W);for(let i=0;i<W*W;i++)if(B.c[i]){ctx.fillStyle=B.c[i];ctx.fillRect(i%W,i/W|0,1,1)}}
+  outline(B,grade===3&&stage===5&&!dead);ctx.clearRect(0,0,W,W);for(let i=0;i<W*W;i++)if(B.c[i]){ctx.fillStyle=B.c[i];ctx.fillRect(i%W,i/W|0,1,1)}}
 
 const $=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
@@ -191,33 +202,34 @@ const big=$('tree').getContext('2d');
 
 /* 버튼 */
 $('mins').insertAdjacentHTML('beforeend',MINS.map(m=>`<button class="chip" data-m="${m}">${m}분</button>`).join(''));
-$('kinds').insertAdjacentHTML('beforeend',Object.entries(KINDS).map(([k,v])=>`<button class="chip" data-k="${k}">${v.name}</button>`).join(''));
+$('kinds').insertAdjacentHTML('beforeend',Object.entries(KINDS).map(([k,v])=>`<button class="chip" data-k="${k}">${v.name}<small>${v.need}분+</small></button>`).join(''));
 const chips=()=>{document.querySelectorAll('#mins .chip').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.m===st.min);b.disabled=!!st.run});
-  document.querySelectorAll('#kinds .chip').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.k===st.kind);b.disabled=!!st.run})};
-$('mins').onclick=e=>{const b=e.target.closest('button');if(!b||st.run)return;st.min=+b.dataset.m;save();chips();idle()};
-$('kinds').onclick=e=>{const b=e.target.closest('button');if(!b||st.run)return;st.kind=b.dataset.k;save();chips();idle()};
+  document.querySelectorAll('#kinds .chip').forEach(b=>{const lock=KINDS[b.dataset.k].need>st.min;b.setAttribute('aria-pressed',b.dataset.k===st.kind);b.disabled=!!st.run||lock;b.classList.toggle('lock',lock)});
+  const g=gradeOf(st.min);$('grades').innerHTML=GRADES.map((x,i)=>`<span class="${i===g?'on':''}">${x.from}분${i<3?'~':'+'} ${x.name}</span>`).join('')};
+$('mins').onclick=e=>{const b=e.target.closest('button');if(!b||st.run)return;st.min=+b.dataset.m;if(KINDS[st.kind].need>st.min)st.kind='apple';save();chips();idle()};
+$('kinds').onclick=e=>{const b=e.target.closest('button');if(!b||st.run||b.disabled)return;st.kind=b.dataset.k;save();chips();idle()};
 
 let audio=null,sure=0;
 const msg=(t,bad)=>{$('msg').textContent=t;$('msg').classList.toggle('bad',!!bad)};
 function chime(){try{if(!audio)return;[523,659,784,1047].forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.06,audio.currentTime+i*.15);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+i*.15+.3);o.connect(g).connect(audio.destination);o.start(audio.currentTime+i*.15);o.stop(audio.currentTime+i*.15+.32)})}catch(e){}}
 $('go').onclick=()=>{
   if(!st.run){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
-    const now=Date.now();st.run={start:now,end:now+st.min*60000/SPEED,min:st.min,kind:st.kind,seed:now%100000};save();msg('');chips();return}
+    const now=Date.now();st.run={start:now,end:now+st.min*60000/SPEED,min:st.min,kind:st.kind,seed:now%100000,grade:gradeOf(st.min)};save();msg('');chips();return}
   if(Date.now()<sure){st.forest.push({d:today(),kind:st.run.kind,min:0,dead:true,seed:st.run.seed});st.run=null;sure=0;save();chips();msg('나무가 시들었어… 다음엔 끝까지 해 보자.',true);idle();grove();return}
   sure=Date.now()+3000;msg('정말 포기할래? 3초 안에 한 번 더 누르면 나무가 시들어.',true)};
 $('clear').onclick=()=>{st.forest=st.forest.filter(t=>t.d!==today());save();grove()};
 
 const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000*SPEED));return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
-function idle(){$('time').textContent=fmt(st.min*60000/SPEED);$('prog').style.width='0';draw(big,st.kind,5,false);$('stageName').textContent=KINDS[st.kind].name+' 미리보기';big.stage=-1;
+function idle(){$('time').textContent=fmt(st.min*60000/SPEED);$('prog').style.width='0';draw(big,st.kind,5,false,0,gradeOf(st.min));$('stageName').textContent=KINDS[st.kind].name+' · '+GRADES[gradeOf(st.min)].name+' 미리보기';big.stage=-1;
   $('go').textContent='집중 시작';$('go').className='go';document.title='집중 숲 타이머'}
-function done(){const r=st.run;st.forest.push({d:today(),kind:r.kind,min:r.min,dead:false,seed:r.seed});st.run=null;save();chips();chime();
-  draw(big,r.kind,5,false,r.seed);$('stageName').textContent=STAGES[5];$('prog').style.width='100%';$('time').textContent='00:00';
-  $('go').textContent='한 그루 더 키우기';$('go').className='go';msg(`${KINDS[r.kind].name} 한 그루 완성! ${r.min}분 집중했어.`);document.title='🌳 완성! · 집중 숲 타이머';grove()}
+function done(){const r=st.run;const gr=r.grade??gradeOf(r.min);st.forest.push({d:today(),kind:r.kind,min:r.min,dead:false,seed:r.seed,grade:gr});st.run=null;save();chips();chime();
+  draw(big,r.kind,5,false,r.seed,gr);$('stageName').textContent=GRADES[gr].name+' 완성!';$('prog').style.width='100%';$('time').textContent='00:00';
+  $('go').textContent='한 그루 더 키우기';$('go').className='go';msg(`${GRADES[gr].name} 등급 ${KINDS[r.kind].name} 완성! ${r.min}분 집중했어.`);document.title='🌳 완성! · 집중 숲 타이머';grove()}
 function tick(){
   if(st.run){const now=Date.now(),r=st.run;if(now>=r.end){done();return}
     const p=(now-r.start)/(r.end-r.start),stage=Math.min(4,Math.floor(p*5));
     $('time').textContent=fmt(r.end-now);$('prog').style.width=(p*100).toFixed(1)+'%';
-    if(big.stage!==stage){draw(big,r.kind,stage,false,r.seed);big.stage=stage;$('stageName').textContent=STAGES[stage]}
+    if(big.stage!==stage){draw(big,r.kind,stage,false,r.seed,r.grade??gradeOf(r.min));big.stage=stage;$('stageName').textContent=STAGES[stage]}
     const sureNow=Date.now()<sure;$('go').textContent=sureNow?'진짜 포기':'포기하기';$('go').className='go '+(sureNow?'sure':'stop');
     if(!sureNow&&$('msg').classList.contains('bad')&&sure)msg(''),sure=0;
     document.title=fmt(r.end-now)+' · 집중 숲 타이머'}
@@ -225,7 +237,7 @@ function tick(){
 function grove(){const t=today(),list=st.forest.filter(x=>x.d===t);
   $('sMin').textContent=list.reduce((a,x)=>a+x.min,0)+'분';$('sTree').textContent=list.filter(x=>!x.dead).length;$('sAll').textContent=st.forest.filter(x=>!x.dead).length;
   const g=$('grove');g.innerHTML=list.length?'':'<p class="empty">아직 심은 나무가 없어. 첫 그루를 키워 보자!</p>';
-  list.forEach(x=>{const f=document.createElement('figure'),c=document.createElement('canvas');c.width=c.height=64;draw(c.getContext('2d'),x.kind,5,x.dead,x.seed||0);f.append(c);const cap=document.createElement('figcaption');cap.textContent=x.dead?'시든 나무':(KINDS[x.kind]?.name||'')+' · '+x.min+'분';f.append(cap);g.append(f)})}
+  list.forEach(x=>{const f=document.createElement('figure'),c=document.createElement('canvas');c.width=c.height=64;draw(c.getContext('2d'),x.kind,5,x.dead,x.seed||0,x.grade??gradeOf(x.min||25));f.append(c);const cap=document.createElement('figcaption');cap.textContent=x.dead?'시든 나무':GRADES[x.grade??gradeOf(x.min)].name+' · '+x.min+'분';f.append(cap);g.append(f)})}
 
 chips();grove();
 if(st.run){big.stage=-1;tick()}else idle();
