@@ -29,7 +29,7 @@ header p{margin:0;color:var(--soft);font-size:15px}
 <header><div class="wrap">
   <a class="back" href="../">← 작품 목록</a>
   <h1>3D 미니 방</h1>
-  <p>가구를 눌러서 놓고, 가구를 끌면 옮겨져. 빈 곳을 끌면 방이 돌아가.</p>
+  <p>가구를 눌러서 놓고, 끌어서 옮기고, 고르면 색도 바꿀 수 있어. 빈 곳을 끌면 방이 돌아가.</p>
 </div></header>
 
 <style>
@@ -42,7 +42,10 @@ header p{margin:0;color:var(--soft);font-size:15px}
 <style>
 #stage{position:relative;max-width:1240px;margin:0 auto;height:min(68vh,680px);min-height:380px;touch-action:none;user-select:none;border-block:3px solid var(--line);background:linear-gradient(light-dark(#ffe9a8,#221e15),light-dark(#fff8dc,#14120e))}
 #stage canvas{display:block;width:100%;height:100%}
-#sel{position:absolute;left:12px;top:12px;display:none;gap:8px;align-items:center;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:4px 4px 4px 14px;font-weight:700}
+#sel{position:absolute;left:12px;right:12px;top:12px;width:fit-content;max-width:calc(100% - 24px);display:none;flex-wrap:wrap;gap:8px;align-items:center;background:var(--bg);border:2px solid var(--line);border-radius:24px;padding:6px 6px 6px 14px;font-weight:700}
+.dots{display:flex;flex-wrap:wrap;gap:6px}
+#sel .dots button{width:30px;height:30px;min-height:0;border-radius:50%;border:2px solid var(--line);padding:0}
+#sel .dots button[aria-pressed=true]{box-shadow:0 0 0 2px var(--bg),0 0 0 4px var(--red)}
 #sel.on{display:flex}
 #sel button{min-height:40px;padding:0 14px;border-radius:999px;border:0;background:var(--ink);color:var(--bg);font-weight:700}
 #sel button.del{background:var(--red);color:#fff}
@@ -50,7 +53,7 @@ header p{margin:0;color:var(--soft);font-size:15px}
 </style>
 <div id="stage" aria-label="꾸밀 수 있는 3D 방">
   <div id="load">방 만드는 중…</div>
-  <div id="sel"><span id="selName"></span><button id="rot">돌리기</button><button id="del" class="del">빼기</button></div>
+  <div id="sel"><span id="selName"></span><span class="dots" id="dots"></span><button id="rot">돌리기</button><button id="del" class="del">빼기</button></div>
 </div>
 
 <style>
@@ -83,24 +86,46 @@ const C=(rt,rb,h,c,x=0,y=0,z=0,seg=20)=>{const m=new T.Mesh(new T.CylinderGeomet
 const S=(r,c,x,y,z)=>{const m=new T.Mesh(new T.SphereGeometry(r,16,12),M(c,.8));m.position.set(x,y,z);return m};
 const legs=(g,w,d,h,c,t=.08)=>{for(const sx of[-1,1])for(const sz of[-1,1])g.add(B(t,h,t,c,sx*(w/2-t),h/2,sz*(d/2-t)))};
 
-/* 가구 정의: w,d = 바닥 크기 */
+/* 가구 정의: w,d = 바닥 크기, col = 기본 색(바꿀 수 있는 부분) */
+const D=(c,k)=>new T.Color(c).multiplyScalar(k).getHex();
 const KINDS={
- bed:{name:'침대',w:2.2,d:3.2,make(g){g.add(B(2.2,.45,3.2,0x9a6b44,0,.225,0));g.add(B(2.05,.3,3,0xfdfbf5,0,.6,.05));g.add(B(2.1,.12,1.9,0x6fa8dc,0,.79,.55));g.add(B(.8,.18,.5,0xffffff,-.5,.84,-1.15));g.add(B(.8,.18,.5,0xffffff,.5,.84,-1.15));g.add(B(2.2,1.1,.14,0x8a5d38,0,.55,-1.55))}},
- desk:{name:'책상',w:2,d:1,make(g){g.add(B(2,.08,1,0xd9b48a,0,.86,0));legs(g,2,1,.82,0x5b4636);g.add(B(.9,.55,.06,0x222222,0,1.22,-.25));g.add(B(.08,.3,.08,0x333333,0,.98,-.25));g.add(B(.7,.03,.25,0x444444,0,.91,.2));g.add(C(.07,.07,.18,0xff5a36,.75,.99,-.1,12))}},
- chair:{name:'의자',w:.8,d:.8,make(g){g.add(B(.8,.08,.8,0xff5a36,0,.5,0));legs(g,.8,.8,.48,0x3a3a3a,.06);g.add(B(.8,.7,.08,0xff5a36,0,.9,.36))}},
- shelf:{name:'책장',w:1.6,d:.5,make(g){g.add(B(1.6,.06,.5,0xe8d3b0,0,.03,0));g.add(B(1.6,.06,.5,0xe8d3b0,0,2.37,0));g.add(B(.06,2.4,.5,0xe8d3b0,-.77,1.2,0));g.add(B(.06,2.4,.5,0xe8d3b0,.77,1.2,0));g.add(B(1.6,2.4,.04,0xd8c09a,0,1.2,-.23));
+ bed:{name:'침대',w:2.2,d:3.2,col:0x6fa8dc,make(g,c){g.add(B(2.2,.45,3.2,0x9a6b44,0,.225,0));g.add(B(2.05,.3,3,0xfdfbf5,0,.6,.05));g.add(B(2.1,.12,1.9,c,0,.79,.55));g.add(B(.8,.18,.5,0xffffff,-.5,.84,-1.15));g.add(B(.8,.18,.5,0xffffff,.5,.84,-1.15));g.add(B(2.2,1.1,.14,0x8a5d38,0,.55,-1.55))}},
+ desk:{name:'책상',w:2,d:1,col:0xd9b48a,make(g,c){g.add(B(2,.08,1,c,0,.86,0));legs(g,2,1,.82,0x5b4636);g.add(B(.9,.55,.06,0x222222,0,1.22,-.25));g.add(B(.08,.3,.08,0x333333,0,.98,-.25));g.add(B(.7,.03,.25,0x444444,0,.91,.2));g.add(C(.07,.07,.18,0xff5a36,.75,.99,-.1,12))}},
+ chair:{name:'의자',w:.8,d:.8,col:0xff5a36,make(g,c){g.add(B(.8,.08,.8,c,0,.5,0));legs(g,.8,.8,.48,0x3a3a3a,.06);g.add(B(.8,.7,.08,c,0,.9,.36))}},
+ shelf:{name:'책장',w:1.6,d:.5,col:0xe8d3b0,make(g,c){g.add(B(1.6,.06,.5,c,0,.03,0));g.add(B(1.6,.06,.5,c,0,2.37,0));g.add(B(.06,2.4,.5,c,-.77,1.2,0));g.add(B(.06,2.4,.5,c,.77,1.2,0));g.add(B(1.6,2.4,.04,D(c,.88),0,1.2,-.23));
    const cols=[0xff5a36,0xffd84d,0x5b8def,0x4caf7a,0x8d5bd1,0x1d1a12];
-   for(let s=0;s<3;s++){const y=.06+s*.78;g.add(B(1.5,.05,.46,0xe8d3b0,0,y+.025,0));let x=-.68;let i=s*2;while(x<.6){const w=.08+((i*37)%5)*.02,h=.4+((i*13)%4)*.07;g.add(B(w,h,.34,cols[i%6],x+w/2,y+.05+h/2,0));x+=w+.02;i++}}}},
- sofa:{name:'소파',w:2.4,d:1,make(g){g.add(B(2.4,.45,1,0x4caf7a,0,.3,0));g.add(B(2.4,.7,.25,0x3f9a6a,0,.75,-.38));g.add(B(.25,.6,1,0x3f9a6a,-1.08,.55,0));g.add(B(.25,.6,1,0x3f9a6a,1.08,.55,0));g.add(B(.5,.4,.15,0xffd84d,-.55,.75,-.18));legs(g,2.3,.9,.08,0x333333)}},
- wardrobe:{name:'옷장',w:1.8,d:.7,make(g){g.add(B(1.8,2.8,.7,0xf3efe6,0,1.4,0,.5));g.add(B(.02,2.7,.02,0xb9b2a2,0,1.4,.36));g.add(B(.05,.4,.05,0x777777,-.12,1.5,.37));g.add(B(.05,.4,.05,0x777777,.12,1.5,.37))}},
- plant:{name:'화분',w:.7,d:.7,make(g){g.add(C(.3,.22,.5,0xd8734a,0,.25,0));g.add(C(.28,.28,.04,0x5b3a22,0,.5,0));[[0,.95,0,.32],[.18,.8,.1,.25],[-.17,.85,-.05,.26],[.05,1.2,-.08,.22]].forEach(([x,y,z,r])=>g.add(S(r,0x3f9a55,x,y,z)))}},
- lamp:{name:'스탠드',w:.5,d:.5,make(g){g.add(C(.25,.25,.05,0x333333,0,.025,0));g.add(C(.03,.03,1.6,0x333333,0,.82,0,8));const sh=C(.15,.32,.35,0xffe8a0,0,1.7,0);sh.material.emissive=new T.Color(0xffc94d);sh.material.emissiveIntensity=.6;g.add(sh)}},
- rug:{name:'러그',w:3,d:2,make(g){g.add(B(3,.03,2,0xffd84d,0,.015,0,.95));g.add(B(2.6,.035,1.6,0xff5a36,0,.018,0,.95));g.add(B(2.2,.04,1.2,0xffd84d,0,.02,0,.95))}},
- tv:{name:'TV장',w:2,d:.6,make(g){g.add(B(2,.5,.6,0x5b4636,0,.25,0));g.add(B(1.6,.9,.06,0x111111,0,1,-.05));g.add(B(1.5,.8,.01,0x2b4a7a,0,1,-.01,.2))}},
- cat:{name:'고양이',w:.7,d:.5,make(g){const body=S(.28,0xf0a040,0,.24,0);body.scale.set(1.3,.8,1);g.add(body);g.add(S(.17,0xf0a040,.32,.42,0));for(const z of[-.08,.08]){const e=new T.Mesh(new T.ConeGeometry(.06,.12,4),M(0xf0a040));e.position.set(.34,.6,z);g.add(e)}const t=C(.04,.04,.45,0xf0a040,-.4,.38,0,8);t.rotation.z=.7;g.add(t)}}
+   for(let s=0;s<3;s++){const y=.06+s*.78;g.add(B(1.5,.05,.46,c,0,y+.025,0));let x=-.68;let i=s*2;while(x<.6){const w=.08+((i*37)%5)*.02,h=.4+((i*13)%4)*.07;g.add(B(w,h,.34,cols[i%6],x+w/2,y+.05+h/2,0));x+=w+.02;i++}}}},
+ sofa:{name:'소파',w:2.4,d:1,col:0x4caf7a,make(g,c){const d=D(c,.85);g.add(B(2.4,.45,1,c,0,.3,0));g.add(B(2.4,.7,.25,d,0,.75,-.38));g.add(B(.25,.6,1,d,-1.08,.55,0));g.add(B(.25,.6,1,d,1.08,.55,0));g.add(B(.5,.4,.15,0xffd84d,-.55,.75,-.18));legs(g,2.3,.9,.08,0x333333)}},
+ wardrobe:{name:'옷장',w:1.8,d:.7,col:0xf3efe6,make(g,c){g.add(B(1.8,2.8,.7,c,0,1.4,0,.5));g.add(B(.02,2.7,.02,D(c,.7),0,1.4,.36));g.add(B(.05,.4,.05,0x777777,-.12,1.5,.37));g.add(B(.05,.4,.05,0x777777,.12,1.5,.37))}},
+ plant:{name:'화분',w:.7,d:.7,col:0xd8734a,make(g,c){g.add(C(.3,.22,.5,c,0,.25,0));g.add(C(.28,.28,.04,0x5b3a22,0,.5,0));[[0,.95,0,.32],[.18,.8,.1,.25],[-.17,.85,-.05,.26],[.05,1.2,-.08,.22]].forEach(([x,y,z,r])=>g.add(S(r,0x3f9a55,x,y,z)))}},
+ lamp:{name:'스탠드',w:.5,d:.5,col:0xffe8a0,make(g,c){g.add(C(.25,.25,.05,0x333333,0,.025,0));g.add(C(.03,.03,1.6,0x333333,0,.82,0,8));const sh=C(.15,.32,.35,c,0,1.7,0);sh.material.emissive=new T.Color(c);sh.material.emissiveIntensity=.35;g.add(sh)}},
+ rug:{name:'러그',w:3,d:2,col:0xffd84d,make(g,c){g.add(B(3,.03,2,c,0,.015,0,.95));g.add(B(2.6,.035,1.6,D(c,.75),0,.018,0,.95));g.add(B(2.2,.04,1.2,c,0,.02,0,.95))}},
+ tv:{name:'TV장',w:2,d:.6,col:0x5b4636,make(g,c){g.add(B(2,.5,.6,c,0,.25,0));g.add(B(1.6,.9,.06,0x111111,0,1,-.05));g.add(B(1.5,.8,.01,0x2b4a7a,0,1,-.01,.2))}},
+ cat:{name:'고양이',w:.7,d:.7,col:0xf0a040,make(g,c){
+   const body=S(.26,c,0,.26,0);body.scale.set(1,.92,1.1);g.add(body);
+   g.add(S(.23,c,0,.62,.1));
+   for(const sx of[-1,1]){const e=new T.Mesh(new T.ConeGeometry(.075,.16,12),M(c,.8));e.position.set(sx*.13,.83,.08);e.rotation.z=-sx*.35;g.add(e);
+     const ei=new T.Mesh(new T.ConeGeometry(.04,.09,10),M(0xffb3c1,.8));ei.position.set(sx*.125,.82,.12);ei.rotation.z=-sx*.35;g.add(ei);
+     g.add(S(.042,0x1d1a12,sx*.085,.65,.3));g.add(S(.014,0xffffff,sx*.085+.015,.67,.338));
+     const bl=S(.035,0xffa0b4,sx*.15,.575,.27);bl.scale.z=.4;g.add(bl);
+     g.add(S(.07,0xffffff,sx*.1,.06,.25))}
+   const mz=S(.085,0xfff6ea,0,.555,.29);mz.scale.set(1.35,.8,.7);g.add(mz);
+   g.add(S(.025,0xff7a95,0,.595,.335));
+   const tail=new T.Mesh(new T.TorusGeometry(.2,.05,8,20,Math.PI*1.15),M(c,.8));tail.rotation.set(Math.PI/2,0,.2);tail.position.set(0,.06,-.05);g.add(tail);
+   const tip=S(.06,c,-.17,.06,-.24);g.add(tip)}},
+ person:{name:'사람',w:.6,d:.45,col:0x5b8def,make(g,c){const skin=0xf2c9a0,hair=0x2b1d14;
+   for(const sx of[-1,1]){g.add(B(.17,.78,.2,0x2d3a5a,sx*.1,.47,0));g.add(B(.19,.1,.3,0xffffff,sx*.1,.05,.04));
+     const arm=C(.065,.065,.58,c,sx*.31,1.12,0,12);arm.rotation.z=sx*.12;g.add(arm);g.add(S(.065,skin,sx*.345,.8,0));
+     g.add(S(.03,0x1d1a12,sx*.08,1.68,.215));const bl=S(.035,0xffa0b4,sx*.14,1.62,.19);bl.scale.z=.4;g.add(bl)}
+   g.add(C(.21,.25,.66,c,0,1.17,0,20));
+   g.add(C(.07,.07,.08,skin,0,1.52,0,12));
+   g.add(S(.24,skin,0,1.67,0));
+   const h=new T.Mesh(new T.SphereGeometry(.26,20,12,0,Math.PI*2,0,Math.PI*.55),M(hair,.6));h.position.set(0,1.69,-.02);g.add(h);
+   g.add(B(.46,.3,.14,hair,0,1.56,-.17,.6))}}
 };
 
-const START=[{k:'rug',x:.6,z:.8,r:0},{k:'bed',x:-3.7,z:-3.2,r:0},{k:'desk',x:1.6,z:-4.35,r:0},{k:'chair',x:1.6,z:-3.4,r:2},{k:'shelf',x:-4.6,z:1.2,r:1},{k:'plant',x:4.4,z:-4.4,r:0},{k:'lamp',x:-2.1,z:-4.6,r:0},{k:'cat',x:.4,z:.9,r:1}];
+const START=[{k:'rug',x:.6,z:.8,r:0},{k:'bed',x:-3.7,z:-3.2,r:0},{k:'desk',x:1.6,z:-4.35,r:0},{k:'chair',x:1.6,z:-3.4,r:2},{k:'shelf',x:-4.6,z:1.2,r:3},{k:'plant',x:4.4,z:-4.4,r:0},{k:'lamp',x:-2.1,z:-4.6,r:0},{k:'cat',x:.4,z:.9,r:0},{k:'person',x:2.6,z:-1.2,r:0}];
+const PAL=[0xff5a36,0xffd84d,0xf0a040,0x5b8def,0x4caf7a,0x8d5bd1,0xff9fb8,0xf3efe6,0x9a6b44,0x2a2a2a];
 const WALLS=[0xfff3d6,0xcfe6ff,0xcdeedd,0xffd6e0],FLOORS=[0xc8935e,0x9e9a94,0xe7d2ad];
 
 /* 장면 */
@@ -126,21 +151,26 @@ const selBox=new T.LineSegments(new T.EdgesGeometry(new T.BoxGeometry(1,.02,1)),
 function foot(it){const k=KINDS[it.k];return it.r%2?[k.d,k.w]:[k.w,k.d]}
 function clamp(it){const[w,d]=foot(it);it.x=Math.min(HALF-w/2,Math.max(-HALF+w/2,it.x));it.z=Math.min(HALF-d/2,Math.max(-HALF+d/2,it.z))}
 function place(it){clamp(it);it.g.position.set(it.x,0,it.z);it.g.rotation.y=-it.r*Math.PI/2;if(it===sel)showSel()}
-function add(k,x,z,r){const g=new T.Group();KINDS[k].make(g);g.traverse(o=>{if(o.isMesh){o.castShadow=k!=='rug';o.receiveShadow=true}});const it={k,x,z,r,g};g.userData.it=it;scene.add(g);items.push(it);place(it);return it}
+function build(it){const g=it.g;while(g.children.length)g.remove(g.children[0]);KINDS[it.k].make(g,it.c);g.traverse(o=>{if(o.isMesh){o.castShadow=it.k!=='rug';o.receiveShadow=true}})}
+function add(k,x,z,r,c){const g=new T.Group();const it={k,x,z,r,c:c??KINDS[k].col,g};g.userData.it=it;build(it);scene.add(g);items.push(it);place(it);return it}
 function remove(it){scene.remove(it.g);items=items.filter(i=>i!==it);if(sel===it)select(null);save()}
 function showSel(){const[w,d]=foot(sel);selBox.scale.set(w+.15,1,d+.15);selBox.position.set(sel.x,.03,sel.z);selBox.visible=true}
 const selEl=document.getElementById('sel');
-function select(it){sel=it;if(it){showSel();document.getElementById('selName').textContent=KINDS[it.k].name;selEl.classList.add('on')}else{selBox.visible=false;selEl.classList.remove('on')}}
-function save(){try{localStorage.setItem(KEY,JSON.stringify({wall:state.wall,floor:state.floor,items:items.map(({k,x,z,r})=>({k,x:+x.toFixed(2),z:+z.toFixed(2),r}))}))}catch(e){}}
+function select(it){sel=it;if(it){showSel();document.getElementById('selName').textContent=KINDS[it.k].name;paintDots();selEl.classList.add('on')}else{selBox.visible=false;selEl.classList.remove('on')}}
+function save(){try{localStorage.setItem(KEY,JSON.stringify({wall:state.wall,floor:state.floor,items:items.map(({k,x,z,r,c})=>({k,x:+x.toFixed(2),z:+z.toFixed(2),r,c}))}))}catch(e){}}
 function setColors(){wallMat.color.setHex(WALLS[state.wall]);floorMat.color.setHex(FLOORS[state.floor]);
   document.querySelectorAll('#wallSw button').forEach((b,i)=>b.setAttribute('aria-pressed',i===state.wall));
   document.querySelectorAll('#floorSw button').forEach((b,i)=>b.setAttribute('aria-pressed',i===state.floor))}
 function load(data){items.slice().forEach(i=>scene.remove(i.g));items=[];select(null);
-  state.wall=data.wall|0;state.floor=data.floor|0;(data.items||[]).forEach(i=>{if(KINDS[i.k])add(i.k,+i.x||0,+i.z||0,(i.r|0)%4)});setColors()}
+  state.wall=data.wall|0;state.floor=data.floor|0;(data.items||[]).forEach(i=>{if(KINDS[i.k])add(i.k,+i.x||0,+i.z||0,(i.r|0)%4,Number.isInteger(i.c)?i.c:undefined)});setColors()}
 let saved=null;try{saved=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 load(saved&&Array.isArray(saved.items)?saved:{items:START});
 
 /* 버튼 */
+const dots=document.getElementById('dots');
+dots.innerHTML=PAL.map((c,i)=>`<button aria-label="색 ${i+1}" data-i="${i}" style="background:#${c.toString(16).padStart(6,'0')}"></button>`).join('');
+function paintDots(){[...dots.children].forEach((b,i)=>b.setAttribute('aria-pressed',!!sel&&PAL[i]===sel.c))}
+dots.onclick=e=>{const b=e.target.closest('button');if(!b||!sel)return;sel.c=PAL[+b.dataset.i];build(sel);paintDots();save()};
 const hex=n=>'#'+n.toString(16).padStart(6,'0');
 document.getElementById('bar').innerHTML=Object.entries(KINDS).map(([k,v])=>`<button data-k="${k}">+ ${v.name}</button>`).join('');
 document.getElementById('bar').onclick=e=>{const b=e.target.closest('button');if(!b)return;const it=add(b.dataset.k,(Math.random()-.5)*2,(Math.random()-.5)*2+1,0);select(it);save()};
