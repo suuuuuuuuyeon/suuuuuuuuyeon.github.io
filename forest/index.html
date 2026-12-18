@@ -1,0 +1,175 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>집중 숲 타이머</title>
+<meta name="description" content="집중하는 동안 픽셀 나무가 자라는 공부 타이머. 다 키운 나무는 오늘의 숲에 심어진다.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#f2f8e4,#0e1710);--ink:light-dark(#16251a,#e8f3dc);--soft:light-dark(#55705a,#9bb79f);--line:light-dark(#16251a,#e8f3dc);--green:#2f8f46;--leaf:light-dark(#d6ecb8,#1c2e1f);--red:#ff5a36;--sky:light-dark(#bfe6ff,#1a2a3d)}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.wrap{max-width:1120px;margin:0 auto;padding:0 16px}
+canvas{image-rendering:pixelated}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{padding:18px 0 14px}
+.back{font-weight:600;color:var(--ink)}
+header h1{font-size:clamp(34px,6vw,52px);margin-top:6px}
+header p{margin:6px 0 0;color:var(--soft)}
+</style>
+<header><div class="wrap">
+  <a class="back" href="../">← 작품 목록</a>
+  <h1>집중 숲 타이머</h1>
+  <p>시작을 누르면 나무가 자라기 시작해. 끝까지 집중하면 오늘의 숲에 심어지고, 중간에 포기하면 시들어.</p>
+</div></header>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border:3px solid var(--line);border-radius:28px;overflow:hidden;background:var(--leaf)}
+.scene{background:linear-gradient(var(--sky) 62%,transparent 62%);display:grid;place-items:center;padding:20px;position:relative}
+#tree{width:min(100%,360px);aspect-ratio:1}
+#stageName{position:absolute;left:16px;top:14px;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:2px 12px;font-weight:700;font-size:14px}
+.panel{padding:26px 26px 24px;display:flex;flex-direction:column;gap:18px;justify-content:center}
+#time{font-family:"Press Start 2P",monospace;font-size:clamp(40px,7vw,64px);line-height:1;letter-spacing:-2px}
+.bar{height:16px;border:3px solid var(--line);border-radius:999px;overflow:hidden;background:var(--bg)}
+.bar i{display:block;height:100%;width:0;background:var(--green)}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.row b{width:100%;font-size:14px;color:var(--soft)}
+.chip{min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:999px;background:var(--bg);color:var(--ink);font-weight:700}
+.chip[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.chip:disabled{opacity:.45;cursor:not-allowed}
+.go{min-height:56px;padding:0 28px;border:3px solid var(--line);border-radius:999px;background:var(--green);color:#fff;font-weight:700;font-size:19px;box-shadow:5px 5px 0 var(--line)}
+.go.stop{background:var(--bg);color:var(--ink)}
+.go.sure{background:var(--red);color:#fff}
+#msg{min-height:1.5em;margin:0;font-weight:700;color:var(--green)}
+#msg.bad{color:var(--red)}
+@media(max-width:760px){.main{grid-template-columns:1fr}}
+</style>
+<main class="wrap">
+  <section class="main">
+    <div class="scene"><span id="stageName">씨앗</span><canvas id="tree" width="48" height="48" aria-label="자라는 나무"></canvas></div>
+    <div class="panel">
+      <div id="time">25:00</div>
+      <div class="bar"><i id="prog"></i></div>
+      <div class="row" id="mins"><b>집중 시간</b></div>
+      <div class="row" id="kinds"><b>키울 나무</b></div>
+      <div class="row"><button class="go" id="go">집중 시작</button></div>
+      <p id="msg" role="status"></p>
+    </div>
+  </section>
+</main>
+
+<style>
+.forest{padding:40px 0 56px}
+.forest .head{display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between;margin-bottom:16px}
+.forest h2{font-size:clamp(30px,4.5vw,42px)}
+.stats{display:flex;gap:22px;flex-wrap:wrap}
+.stats div{font-weight:700}
+.stats span{display:block;font-family:"Press Start 2P",monospace;font-size:22px;color:var(--green);margin-top:4px}
+#grove{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;background:linear-gradient(transparent 70%,var(--leaf) 70%);border-bottom:6px solid var(--green);padding:10px 0 0;min-height:110px}
+#grove figure{margin:0;text-align:center;font-size:13px;color:var(--soft)}
+#grove canvas{width:100%;aspect-ratio:1;display:block}
+.empty{grid-column:1/-1;align-self:center;text-align:center;color:var(--soft);font-weight:600}
+.clear{margin-top:14px;min-height:44px;padding:0 16px;border:2px solid var(--line);border-radius:999px;background:transparent;color:var(--ink);font-weight:700}
+.forest small{display:block;margin-top:10px;color:var(--soft)}
+</style>
+<section class="forest"><div class="wrap">
+  <div class="head">
+    <h2>오늘의 숲</h2>
+    <div class="stats"><div>오늘 집중<span id="sMin">0분</span></div><div>오늘 나무<span id="sTree">0</span></div><div>지금까지<span id="sAll">0</span></div></div>
+  </div>
+  <div id="grove"></div>
+  <button class="clear" id="clear">오늘 숲 비우기</button>
+  <small>기록은 이 브라우저에만 저장돼. 새로고침해도 타이머는 계속 가.</small>
+</div></section>
+
+<script>
+{
+const KEY='focus-forest-v1',SPEED=Math.max(1,+new URLSearchParams(location.search).get('speed')||1);
+const MINS=[15,25,50];
+const KINDS={
+ apple:{name:'사과나무',leaf:'#3f9a55',hi:'#6cc070',lo:'#2b7340',dot:'#e8392b'},
+ cherry:{name:'벚꽃나무',leaf:'#ffb3c7',hi:'#ffd6e2',lo:'#e88aa6',dot:'#ffffff'},
+ maple:{name:'단풍나무',leaf:'#e8692c',hi:'#ffa14d',lo:'#b9471c',dot:'#ffd84d'},
+ pine:{name:'소나무',leaf:'#2e7d4a',hi:'#4fa865',lo:'#1d5a33',dot:null}};
+const STAGES=['씨앗','새싹','어린 나무','쑥쑥','거의 다 컸어','다 컸다!'];
+const $=id=>document.getElementById(id);
+const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
+
+let st={min:25,kind:'apple',run:null,forest:[]};
+try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.forest))st=Object.assign(st,s)}catch(e){}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
+
+/* 픽셀 나무 그리기 (48x48) */
+function px(c,x,y,w=1,h=1,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
+function blob(c,cx,cy,r,col){for(let y=-r;y<=r;y++){const w=Math.round(Math.sqrt(r*r-y*y));px(c,cx-w,cy+y,w*2+1,1,col)}}
+function draw(c,kind,stage,dead){
+  const k=KINDS[kind]||KINDS.apple,S=c.canvas.width;c.clearRect(0,0,S,S);
+  const g=S-6,mid=S/2|0;
+  px(c,4,g,S-8,2,'#6b4a2b');px(c,6,g-1,S-12,1,'#8fcf5a');
+  const leaf=dead?'#a08a5c':k.leaf,hi=dead?'#bba774':k.hi,lo=dead?'#7d6a44':k.lo,bark=dead?'#6e5a40':'#7a4f2a';
+  if(stage===0){px(c,mid-2,g-2,4,2,'#8a5a2b');px(c,mid-1,g-3,2,1,'#a8743c');return}
+  if(stage===1){px(c,mid,g-6,1,6,dead?bark:'#4f9a33');px(c,mid-3,g-7,3,2,leaf);px(c,mid+1,g-8,3,2,hi);return}
+  const H=[0,0,9,14,18,21][stage],R=[0,0,5,8,11,13][stage];
+  px(c,mid-1,g-H,3,H,bark);px(c,mid-2,g-2,5,2,bark);px(c,mid+1,g-H,1,H,'#5e3b1d');
+  const cy=g-H-R/2|0;
+  if(kind==='pine'&&!dead){for(let i=0;i<3;i++){const w=R-i*3,y=cy+R/2-i*(R/2.2);for(let j=0;j<=w;j++)px(c,mid-w+j,y-j/1.4|0,(w-j)*2+1,1,j%3?leaf:lo)}px(c,mid-1,cy-R-2,3,2,hi);return}
+  blob(c,mid,cy,R,lo);blob(c,mid-1,cy-1,R-1,leaf);blob(c,mid-R/3|0,cy-R/3|0,R/2|0,hi);
+  if(dead){for(let i=0;i<5;i++)px(c,mid-R+((i*7)%(2*R)),g-1,1,1,leaf);return}
+  if(stage>=4&&k.dot){let s=kind.length*7;for(let i=0;i<(stage===5?9:4);i++){s=(s*31+11)%97;const a=s/97*6.28,r=(s%7)/7*(R-2);px(c,mid+Math.cos(a)*r|0,cy+Math.sin(a)*r|0,2,2,k.dot)}}
+}
+const big=$('tree').getContext('2d');
+
+/* 버튼 */
+$('mins').insertAdjacentHTML('beforeend',MINS.map(m=>`<button class="chip" data-m="${m}">${m}분</button>`).join(''));
+$('kinds').insertAdjacentHTML('beforeend',Object.entries(KINDS).map(([k,v])=>`<button class="chip" data-k="${k}">${v.name}</button>`).join(''));
+const chips=()=>{document.querySelectorAll('#mins .chip').forEach(b=>{b.setAttribute('aria-pressed',+b.dataset.m===st.min);b.disabled=!!st.run});
+  document.querySelectorAll('#kinds .chip').forEach(b=>{b.setAttribute('aria-pressed',b.dataset.k===st.kind);b.disabled=!!st.run})};
+$('mins').onclick=e=>{const b=e.target.closest('button');if(!b||st.run)return;st.min=+b.dataset.m;save();chips();idle()};
+$('kinds').onclick=e=>{const b=e.target.closest('button');if(!b||st.run)return;st.kind=b.dataset.k;save();chips();idle()};
+
+let audio=null,sure=0;
+const msg=(t,bad)=>{$('msg').textContent=t;$('msg').classList.toggle('bad',!!bad)};
+function chime(){try{if(!audio)return;[523,659,784,1047].forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.06,audio.currentTime+i*.15);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+i*.15+.3);o.connect(g).connect(audio.destination);o.start(audio.currentTime+i*.15);o.stop(audio.currentTime+i*.15+.32)})}catch(e){}}
+$('go').onclick=()=>{
+  if(!st.run){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
+    const now=Date.now();st.run={start:now,end:now+st.min*60000/SPEED,min:st.min,kind:st.kind};save();msg('');chips();return}
+  if(Date.now()<sure){st.forest.push({d:today(),kind:st.run.kind,min:0,dead:true});st.run=null;sure=0;save();chips();msg('나무가 시들었어… 다음엔 끝까지 해 보자.',true);idle();grove();return}
+  sure=Date.now()+3000;msg('정말 포기할래? 3초 안에 한 번 더 누르면 나무가 시들어.',true)};
+$('clear').onclick=()=>{st.forest=st.forest.filter(t=>t.d!==today());save();grove()};
+
+const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000*SPEED));return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+function idle(){$('time').textContent=fmt(st.min*60000/SPEED);$('prog').style.width='0';draw(big,st.kind,0,false);$('stageName').textContent=STAGES[0];
+  $('go').textContent='집중 시작';$('go').className='go';document.title='집중 숲 타이머'}
+function done(){const r=st.run;st.forest.push({d:today(),kind:r.kind,min:r.min,dead:false});st.run=null;save();chips();chime();
+  draw(big,r.kind,5,false);$('stageName').textContent=STAGES[5];$('prog').style.width='100%';$('time').textContent='00:00';
+  $('go').textContent='한 그루 더 키우기';$('go').className='go';msg(`${KINDS[r.kind].name} 한 그루 완성! ${r.min}분 집중했어.`);document.title='🌳 완성! · 집중 숲 타이머';grove()}
+function tick(){
+  if(st.run){const now=Date.now(),r=st.run;if(now>=r.end){done();return}
+    const p=(now-r.start)/(r.end-r.start),stage=Math.min(4,Math.floor(p*5));
+    $('time').textContent=fmt(r.end-now);$('prog').style.width=(p*100).toFixed(1)+'%';
+    if(big.stage!==stage){draw(big,r.kind,stage,false);big.stage=stage;$('stageName').textContent=STAGES[stage]}
+    const sureNow=Date.now()<sure;$('go').textContent=sureNow?'진짜 포기':'포기하기';$('go').className='go '+(sureNow?'sure':'stop');
+    if(!sureNow&&$('msg').classList.contains('bad')&&sure)msg(''),sure=0;
+    document.title=fmt(r.end-now)+' · 집중 숲 타이머'}
+}
+function grove(){const t=today(),list=st.forest.filter(x=>x.d===t);
+  $('sMin').textContent=list.reduce((a,x)=>a+x.min,0)+'분';$('sTree').textContent=list.filter(x=>!x.dead).length;$('sAll').textContent=st.forest.filter(x=>!x.dead).length;
+  const g=$('grove');g.innerHTML=list.length?'':'<p class="empty">아직 심은 나무가 없어. 첫 그루를 키워 보자!</p>';
+  list.forEach(x=>{const f=document.createElement('figure'),c=document.createElement('canvas');c.width=c.height=48;draw(c.getContext('2d'),x.kind,5,x.dead);f.append(c);const cap=document.createElement('figcaption');cap.textContent=x.dead?'시든 나무':(KINDS[x.kind]?.name||'')+' · '+x.min+'분';f.append(cap);g.append(f)})}
+
+chips();grove();
+if(st.run){big.stage=-1;tick()}else idle();
+setInterval(tick,250);
+}
+</script>
+</body>
+</html>
