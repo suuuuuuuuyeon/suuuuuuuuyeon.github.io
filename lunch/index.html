@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>오늘의 3D 급식판</title>
+<meta name="claude:search" content="여양고 12월 18일(금) 중식 메뉴를 스테인리스 급식판 위에 3D로 차려 놓은 페이지. 마우스나 손가락으로 끌어서 급식판을 돌려 보고, 휠로 확대·축소할 수 있으며 반찬마다 이름표가 붙어 있다. 학교 급식, 점심 식단표, 3D 식판.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#ffd84d,#1c1a14);--ink:light-dark(#1d1a12,#f6efd9);--soft:light-dark(#5b4b16,#c9bd95);--red:light-dark(#d8432b,#ff7a5c);--card:light-dark(#fff8dc,#2a261c);--pill:light-dark(#ffffff,#fff8dc)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 "Noto Sans KR",system-ui,sans-serif;overflow-x:clip}
+h1,h2{font-family:Jua,"Noto Sans KR",sans-serif;font-weight:400;line-height:1.05;margin:0}
+button{font:inherit}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<style>
+header{max-width:1240px;margin:0 auto;padding:22px 16px 6px;display:flex;flex-wrap:wrap;gap:10px 24px;align-items:end;justify-content:space-between}
+h1{font-size:clamp(32px,6vw,52px)}
+.kcal{font-family:Jua,sans-serif;font-size:clamp(26px,4vw,38px);color:var(--red)}
+.kcal small{font-size:16px;color:var(--soft);font-family:"Noto Sans KR",sans-serif}
+.back{width:100%;font-weight:600;color:var(--ink)}
+.sub{width:100%;color:var(--soft);margin:0;font-size:15px}
+</style>
+<header>
+  <a class="back" href="../">← 작품 목록</a>
+  <h1>오늘 중식 · 12월 18일 금</h1>
+  <div class="kcal">940.3 <small>kcal</small></div>
+  <p class="sub">끌어서 돌리고, 휠이나 두 손가락으로 확대해 봐. 이름표에 올리면 그 반찬이 살짝 커져.</p>
+</header>
+
+<style>
+#stage{position:relative;max-width:1240px;margin:0 auto;height:min(72vh,720px);min-height:380px;touch-action:none;cursor:grab;user-select:none}
+#stage:active{cursor:grabbing}
+#stage canvas{display:block;width:100%;height:100%}
+#labels{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.tag{position:absolute;left:0;top:0;pointer-events:auto;background:var(--pill);color:#1d1a12;font-size:14px;font-weight:600;padding:5px 11px 5px 9px;border-radius:999px;white-space:nowrap;box-shadow:0 2px 0 rgba(0,0,0,.25);display:flex;gap:6px;align-items:center;cursor:pointer;will-change:transform}
+.tag::after{content:"";position:absolute;left:50%;bottom:-7px;width:2px;height:8px;background:#1d1a12;transform:translateX(-50%)}
+.tag i{width:10px;height:10px;border-radius:50%;flex:none}
+.tag.on{background:var(--red);color:#fff}
+.tag.on::after{background:var(--red)}
+#load{position:absolute;inset:0;display:grid;place-items:center;font-family:Jua,sans-serif;font-size:22px;color:var(--soft)}
+.ctl{position:absolute;right:16px;bottom:14px;display:flex;gap:8px}
+.ctl button{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--ink);background:var(--card);color:var(--ink);cursor:pointer}
+.ctl button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.ctl button:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+</style>
+<div id="stage" aria-label="돌려 볼 수 있는 3D 급식판">
+  <div id="load">급식판 차리는 중…</div>
+  <div id="labels"></div>
+  <div class="ctl">
+    <button id="spin" aria-pressed="true">자동 회전</button>
+    <button id="reset">처음 각도</button>
+  </div>
+</div>
+
+<style>
+.menu{background:var(--card);margin-top:10px}
+.menu div{max-width:1240px;margin:0 auto;padding:22px 16px 30px}
+.menu h2{font-size:28px;margin-bottom:12px}
+.menu ul{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,220px),1fr));gap:8px 20px}
+.menu li{display:flex;gap:10px;align-items:center;padding:6px 0;border-bottom:1px solid color-mix(in srgb,var(--ink) 15%,transparent);cursor:pointer}
+.menu li i{width:12px;height:12px;border-radius:50%;flex:none}
+.menu li.on{color:var(--red);font-weight:600}
+.menu p{color:var(--soft);font-size:14px;margin:14px 0 0}
+</style>
+<section class="menu"><div>
+  <h2>오늘 메뉴 9가지</h2>
+  <ul id="list"></ul>
+  <p>여양고 홈페이지 식단표 기준(알레르기 번호는 뺐어). 음식 모양은 분위기만 살린 그림이야.</p>
+</div></section>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+{
+const stage=document.getElementById('stage'),labelBox=document.getElementById('labels'),list=document.getElementById('list');
+if(!window.THREE){document.getElementById('load').textContent='3D를 불러오지 못했어. 새로고침해 줘.'}
+else{
+document.getElementById('load').remove();
+const T=THREE;
+let seed=11;const R=()=>(seed=(seed*16807)%2147483647)/2147483647;
+const M=(c,r=.6,m=0)=>new T.MeshStandardMaterial({color:c,roughness:r,metalness:m});
+
+const renderer=new T.WebGLRenderer({antialias:true,alpha:true});
+renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+renderer.shadowMap.enabled=true;renderer.shadowMap.type=T.PCFSoftShadowMap;
+renderer.outputEncoding=T.sRGBEncoding;
+stage.prepend(renderer.domElement);
+const scene=new T.Scene();
+const camera=new T.PerspectiveCamera(38,1,.1,200);
+
+scene.add(new T.HemisphereLight(0xfff6e0,0x6a5a40,.75));
+const sun=new T.DirectionalLight(0xffffff,.95);
+sun.position.set(-6,14,8);sun.castShadow=true;sun.shadow.mapSize.set(2048,2048);
+Object.assign(sun.shadow.camera,{left:-12,right:12,top:12,bottom:-12,near:1,far:40});sun.shadow.bias=-.0005;
+scene.add(sun);
+const fill=new T.DirectionalLight(0xfff0d0,.35);fill.position.set(8,6,-6);scene.add(fill);
+
+const ground=new T.Mesh(new T.PlaneGeometry(60,60),new T.ShadowMaterial({opacity:.22}));
+ground.rotation.x=-Math.PI/2;ground.receiveShadow=true;scene.add(ground);
+
+/* 급식판 */
+function rr(p,cx,cy,w,h,r){const x=cx-w/2,y=cy-h/2;p.moveTo(x+r,y);p.lineTo(x+w-r,y);p.quadraticCurveTo(x+w,y,x+w,y+r);p.lineTo(x+w,y+h-r);p.quadraticCurveTo(x+w,y+h,x+w-r,y+h);p.lineTo(x+r,y+h);p.quadraticCurveTo(x,y+h,x,y+h-r);p.lineTo(x,y+r);p.quadraticCurveTo(x,y,x+r,y);return p}
+const flat=g=>{g.rotateX(-Math.PI/2);return g};
+const steel=M(0xc4cad0,.32,.45);
+const TW=12,TD=8.4,FLOOR=.15,WALL=.55;
+const cells=[
+ {x:-4.62,z:-2.3,w:2.06,d:3.1},{x:-2.31,z:-2.3,w:2.06,d:3.1},{x:0,z:-2.3,w:2.06,d:3.1},{x:2.31,z:-2.3,w:2.06,d:3.1},{x:4.62,z:-2.3,w:2.06,d:3.1},
+ {x:-3.65,z:1.675,w:4,d:4.35},{x:.6,z:1.675,w:4,d:4.35},{x:4.25,z:1.675,w:2.8,d:4.35}];
+const base=new T.Mesh(flat(new T.ExtrudeGeometry(rr(new T.Shape(),0,0,TW,TD,.6),{depth:FLOOR,bevelEnabled:true,bevelThickness:.04,bevelSize:.04,bevelSegments:2})),steel);
+scene.add(base);
+const rim=rr(new T.Shape(),0,0,TW,TD,.6);
+cells.forEach(c=>rim.holes.push(rr(new T.Path(),c.x,-c.z,c.w,c.d,.35)));
+const walls=new T.Mesh(flat(new T.ExtrudeGeometry(rim,{depth:WALL,bevelEnabled:true,bevelThickness:.05,bevelSize:.05,bevelSegments:3,curveSegments:10})),steel);
+walls.position.y=FLOOR;scene.add(walls);
+
+/* 음식 도우미 */
+const box=(w,h,d,c,r)=>new T.Mesh(new T.BoxGeometry(w,h,d),M(c,r));
+const ball=(rad,c,r)=>new T.Mesh(new T.SphereGeometry(rad,16,12),M(c,r));
+function mound(ax,az,h,c,r=.7){const m=ball(1,c,r);m.scale.set(ax,h,az);return m}
+function scatter(g,n,ax,az,h,lift,make){for(let i=0;i<n;i++){let x,z;do{x=R()*2-1;z=R()*2-1}while(x*x+z*z>1);const m=make(i);m.position.set(x*ax,lift+h*Math.sqrt(Math.max(0,1-x*x-z*z)),z*az);m.rotation.set(R()*Math.PI,R()*Math.PI*2,R()*Math.PI);g.add(m)}}
+class Helix extends T.Curve{getPoint(t,o=new T.Vector3()){const a=t*Math.PI*6;return o.set(Math.cos(a)*.08,t*.56-.28,Math.sin(a)*.08)}}
+const fusGeo=new T.TubeGeometry(new Helix(),48,.045,6,false);
+const arc=(c)=>new T.Mesh(new T.TorusGeometry(.2,.03,6,14,Math.PI*1.1),M(c,.5));
+
+const foods=[
+ {name:'친환경혼합잡곡밥',cell:5,dot:'#d9c8a2',h:1.55,make(g){
+   g.add(mound(1.6,1.85,.62,0xe3d6b8,.85));
+   const cols=[0x5a2d4a,0x7a4a2a,0x3b2a35,0xa9884e];
+   for(let i=0;i<140;i++){const th=R()*Math.PI*2,ph=Math.acos(R());const k=ball(.06,cols[i%4],.8);k.scale.set(1.5,.7,1);k.position.set(1.6*Math.sin(ph)*Math.cos(th),.62*Math.cos(ph),1.85*Math.sin(ph)*Math.sin(th));k.rotation.y=R()*6;g.add(k)}}},
+ {name:'한방닭곰탕',cell:6,dot:'#e6cf8f',h:1.25,make(g){
+   const s=new T.Mesh(flat(new T.ExtrudeGeometry(rr(new T.Shape(),0,0,3.94,4.29,.33),{depth:.42,bevelEnabled:false})),M(0xe2c98a,.15));g.add(s);
+   scatter(g,9,1.4,1.6,0,.42,()=>{const m=ball(.32,0xf1e4c8,.7);m.scale.set(1.2,.45,.9);return m});
+   scatter(g,4,1.3,1.5,0,.44,()=>ball(.13,0x9b2a1c,.45));
+   scatter(g,14,1.6,1.8,0,.43,()=>{const m=new T.Mesh(new T.CylinderGeometry(.05,.05,.12,10),M(0x5fa83a,.6));return m});
+   scatter(g,3,1.2,1.4,0,.44,()=>{const m=new T.Mesh(new T.CylinderGeometry(.07,.04,.7,8),M(0xd9c094,.7));m.rotation.z=Math.PI/2;return m});}},
+ {name:'미트볼푸실리야채볶음',cell:0,dot:'#b5502a',h:1.5,make(g){
+   g.add(mound(.85,1.3,.3,0xb5502a,.55));
+   scatter(g,7,.6,1,.25,.1,()=>ball(.26,0x6b3a22,.75));
+   scatter(g,20,.7,1.15,.3,.1,()=>new T.Mesh(fusGeo,M(0xe9c25c,.5)));
+   scatter(g,10,.7,1.1,.3,.15,i=>box(.18,.08,.12,i%2?0xf08a24:0x4a9a35,.55));}},
+ {name:'돼지불고기',cell:1,dot:'#7a3a1e',h:1.4,make(g){
+   g.add(mound(.85,1.3,.3,0x6e2f17,.5));
+   scatter(g,16,.7,1.15,.3,.08,i=>box(.55,.06,.36,[0x8a4424,0x6e2f17,0x9a5230][i%3],.45));
+   scatter(g,7,.6,1,.3,.2,()=>arc(0xefe3c8));
+   scatter(g,8,.6,1,.3,.25,()=>{const m=new T.Mesh(new T.CylinderGeometry(.04,.04,.14,8),M(0x4f9a33,.6));return m});}},
+ {name:'두부계란전 · 쪽파간장',cell:2,dot:'#f0c64a',h:1.3,make(g){
+   for(let i=0;i<5;i++){const m=new T.Mesh(new T.CylinderGeometry(.5,.5,.16,24),M(0xf0c04a,.6));m.scale.set(1,1,.75);m.position.set((R()-.5)*.6,.12+i*.09,-.9+i*.38);m.rotation.set(.25,R()*1,(R()-.5)*.2);g.add(m);
+     for(let k=0;k<5;k++){const d=box(.08,.02,.05,k%2?0x4f9a33:0xd8432b,.6);d.position.set((R()-.5)*.6,.09,(R()-.5)*.4);m.add(d)}}
+   const dish=new T.Mesh(new T.CylinderGeometry(.34,.3,.1,24),M(0x3b2212,.15));dish.position.set(.45,.06,1.15);g.add(dish);
+   scatter(dish,6,.22,.22,0,.06,()=>new T.Mesh(new T.CylinderGeometry(.035,.035,.06,8),M(0x5fa83a,.6)));}},
+ {name:'무생채',cell:3,dot:'#ec7350',h:1.4,make(g){
+   g.add(mound(.75,1.2,.28,0xe9805a,.7));
+   scatter(g,70,.72,1.15,.38,.05,i=>box(.055,.055,.62,i%3?0xec7350:0xf4a07c,.55));}},
+ {name:'배추김치',cell:4,dot:'#c8361e',h:1.45,make(g){
+   g.add(mound(.8,1.25,.3,0xb8301a,.6));
+   scatter(g,16,.7,1.1,.4,.1,i=>{const m=box(.7,.07,.48,i%3?0xc8361e:0xf0cfa4,.5);m.rotation.x=(R()-.5);return m});}},
+ {name:'네모떡꼬지',cell:7,dot:'#c4502a',h:1.3,make(g){
+   for(let s=0;s<3;s++){const x=(s-1)*.82;
+     const st=new T.Mesh(new T.CylinderGeometry(.035,.035,3.9,8),M(0xd8b880,.8));st.rotation.x=Math.PI/2;st.position.set(x,.32,0);g.add(st);
+     for(let k=0;k<5;k++){const t=box(.5,.32,.5,0xc4502a,.22);t.position.set(x,.3,-1.4+k*.7);t.rotation.y=(R()-.5)*.15;g.add(t);
+       for(let q=0;q<4;q++){const se=ball(.03,0xfff6dc,.6);se.scale.set(1.4,.6,1);se.position.set((R()-.5)*.4,.17,(R()-.5)*.4);t.add(se)}}}}},
+ {name:'아이스티라미슈 컵케익',cell:-1,pos:[7.8,0,1.4],dot:'#7a523a',h:2.1,make(g){
+   const plate=new T.Mesh(new T.CylinderGeometry(1.1,1,.08,40),M(0xffffff,.3));plate.position.y=.04;g.add(plate);
+   const cup=new T.Mesh(new T.CylinderGeometry(.72,.55,.8,24),M(0xb98a5a,.7));cup.position.y=.48;g.add(cup);
+   for(let i=0;i<24;i++){const rib=box(.05,.8,.06,0xa77a4c,.7);const a=i/24*Math.PI*2;rib.position.set(Math.cos(a)*.64,.48,Math.sin(a)*.64);rib.rotation.y=-a;rib.rotation.z=.11*Math.cos(0);g.add(rib)}
+   const cream=new T.Mesh(new T.CylinderGeometry(.78,.76,.32,32),M(0xf7efe2,.6));cream.position.y=1.03;g.add(cream);
+   const top=new T.Mesh(new T.SphereGeometry(.78,32,16,0,Math.PI*2,0,Math.PI/2),M(0x6b4430,.95));top.scale.y=.45;top.position.y=1.19;g.add(top);
+   const choc=box(.36,.05,.26,0x2e1a10,.4);choc.position.set(.1,1.56,0);choc.rotation.set(.5,.6,.2);g.add(choc);}}
+];
+
+const groups=[];
+foods.forEach((f,i)=>{
+  const g=new T.Group(),inner=new T.Group();g.add(inner);f.make(inner);
+  if(f.cell>=0){const c=cells[f.cell];g.position.set(c.x,FLOOR,c.z)}else g.position.set(...f.pos);
+  scene.add(g);f.g=inner;f.anchor=new T.Vector3(g.position.x,f.h+(f.cell>=0?FLOOR:0),g.position.z);f.s=1;
+});
+scene.traverse(o=>{if(o.isMesh&&o!==ground){o.castShadow=true;o.receiveShadow=true}});
+
+/* 이름표 & 목록 */
+let active=-1;
+const esc=s=>s.replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+labelBox.innerHTML=foods.map((f,i)=>`<div class="tag" data-i="${i}"><i style="background:${f.dot}"></i>${esc(f.name)}</div>`).join('');
+list.innerHTML=foods.map((f,i)=>`<li data-i="${i}"><i style="background:${f.dot}"></i>${esc(f.name)}</li>`).join('');
+const tags=[...labelBox.children],items=[...list.children];
+const setActive=i=>{active=i;tags.forEach((t,k)=>t.classList.toggle('on',k===i));items.forEach((t,k)=>t.classList.toggle('on',k===i))};
+[...tags,...items].forEach(el=>{const i=+el.dataset.i;
+  el.addEventListener('pointerenter',()=>setActive(i));el.addEventListener('pointerleave',()=>setActive(-1));
+  el.addEventListener('pointerdown',e=>{e.stopPropagation();setActive(active===i?-1:i)})});
+
+/* 카메라 조작 */
+const target=new T.Vector3(1,.5,0);
+const home={th:-.5,ph:.95,r:20};let cam={...home};
+let auto=true;const spinBtn=document.getElementById('spin');
+const setAuto=v=>{auto=v;spinBtn.setAttribute('aria-pressed',v)};
+if(matchMedia('(prefers-reduced-motion:reduce)').matches)setAuto(false);
+spinBtn.onclick=()=>setAuto(!auto);
+document.getElementById('reset').onclick=()=>{cam={...home}};
+const pts=new Map();let pinch=0;
+stage.addEventListener('pointerdown',e=>{if(e.target.closest('button,.tag'))return;stage.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.clientX,y:e.clientY});setAuto(false)});
+stage.addEventListener('pointermove',e=>{const p=pts.get(e.pointerId);if(!p)return;
+  if(pts.size===1){cam.th-=(e.clientX-p.x)*.008;cam.ph=Math.min(1.45,Math.max(.15,cam.ph-(e.clientY-p.y)*.006))}
+  p.x=e.clientX;p.y=e.clientY;
+  if(pts.size===2){const [a,b]=[...pts.values()];const d=Math.hypot(a.x-b.x,a.y-b.y);if(pinch)cam.r=Math.min(34,Math.max(8,cam.r*pinch/d));pinch=d}});
+const up=e=>{pts.delete(e.pointerId);pinch=0};
+stage.addEventListener('pointerup',up);stage.addEventListener('pointercancel',up);
+stage.addEventListener('wheel',e=>{e.preventDefault();cam.r=Math.min(34,Math.max(8,cam.r*(1+e.deltaY*.001)))},{passive:false});
+
+function size(){const w=stage.clientWidth,h=stage.clientHeight;renderer.setSize(w,h,false);camera.aspect=w/h;
+  camera.fov=w<600?52:38;camera.updateProjectionMatrix()}
+const ro=new ResizeObserver(size);ro.observe(stage);size();
+
+const v=new T.Vector3();
+function frame(){
+  if(auto)cam.th+=.0025;
+  camera.position.set(target.x+cam.r*Math.sin(cam.ph)*Math.sin(cam.th),target.y+cam.r*Math.cos(cam.ph),target.z+cam.r*Math.sin(cam.ph)*Math.cos(cam.th));
+  camera.lookAt(target);
+  const w=stage.clientWidth,h=stage.clientHeight;
+  foods.forEach((f,i)=>{const goal=i===active?1.15:1;f.s+=(goal-f.s)*.15;f.g.scale.setScalar(f.s);
+    v.copy(f.anchor).project(camera);const t=tags[i];
+    if(v.z>1){t.style.visibility='hidden';return}
+    t.style.visibility='visible';
+    t.style.transform=`translate(${(v.x+1)/2*w}px,${(1-v.y)/2*h}px) translate(-50%,-100%) translateY(-8px)`;
+    t.style.zIndex=String(1000-Math.round(v.z*1000));});
+  renderer.render(scene,camera);requestAnimationFrame(frame)}
+frame();
+}
+}
+</script>
+</body>
+</html>
