@@ -29,13 +29,13 @@ header p{margin:6px 0 0;color:var(--soft)}
 <header><div class="wrap">
   <a class="back" href="../">← 작품 목록</a>
   <h1>집중 숲 타이머</h1>
-  <p>시작을 누르면 나무가 자라기 시작해. 끝까지 집중하면 오늘의 숲에 심어지고, 중간에 포기하면 시들어.</p>
+  <p>나무 10종류 중 하나를 골라 시작을 누르면 자라기 시작해. 끝까지 집중하면 오늘의 숲에 심어지고, 중간에 포기하면 시들어.</p>
 </div></header>
 
 <style>
 .main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border:3px solid var(--line);border-radius:28px;overflow:hidden;background:var(--leaf)}
 .scene{background:linear-gradient(var(--sky) 62%,transparent 62%);display:grid;place-items:center;padding:20px;position:relative}
-#tree{width:min(100%,360px);aspect-ratio:1}
+#tree{width:min(100%,384px);aspect-ratio:1}
 #stageName{position:absolute;left:16px;top:14px;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:2px 12px;font-weight:700;font-size:14px}
 .panel{padding:26px 26px 24px;display:flex;flex-direction:column;gap:18px;justify-content:center}
 #time{font-family:"Press Start 2P",monospace;font-size:clamp(40px,7vw,64px);line-height:1;letter-spacing:-2px}
@@ -55,7 +55,7 @@ header p{margin:6px 0 0;color:var(--soft)}
 </style>
 <main class="wrap">
   <section class="main">
-    <div class="scene"><span id="stageName">씨앗</span><canvas id="tree" width="48" height="48" aria-label="자라는 나무"></canvas></div>
+    <div class="scene"><span id="stageName">씨앗</span><canvas id="tree" width="64" height="64" aria-label="자라는 나무"></canvas></div>
     <div class="panel">
       <div id="time">25:00</div>
       <div class="bar"><i id="prog"></i></div>
@@ -74,7 +74,7 @@ header p{margin:6px 0 0;color:var(--soft)}
 .stats{display:flex;gap:22px;flex-wrap:wrap}
 .stats div{font-weight:700}
 .stats span{display:block;font-family:"Press Start 2P",monospace;font-size:22px;color:var(--green);margin-top:4px}
-#grove{display:grid;grid-template-columns:repeat(auto-fill,minmax(84px,1fr));gap:8px;background:linear-gradient(transparent 70%,var(--leaf) 70%);border-bottom:6px solid var(--green);padding:10px 0 0;min-height:110px}
+#grove{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;background:linear-gradient(transparent 70%,var(--leaf) 70%);border-bottom:6px solid var(--green);padding:10px 0 0;min-height:110px}
 #grove figure{margin:0;text-align:center;font-size:13px;color:var(--soft)}
 #grove canvas{width:100%;aspect-ratio:1;display:block}
 .empty{grid-column:1/-1;align-self:center;text-align:center;color:var(--soft);font-weight:600}
@@ -96,36 +96,97 @@ header p{margin:6px 0 0;color:var(--soft)}
 const KEY='focus-forest-v1',SPEED=Math.max(1,+new URLSearchParams(location.search).get('speed')||1);
 const MINS=[15,25,50];
 const KINDS={
- apple:{name:'사과나무',leaf:'#3f9a55',hi:'#6cc070',lo:'#2b7340',dot:'#e8392b'},
- cherry:{name:'벚꽃나무',leaf:'#ffb3c7',hi:'#ffd6e2',lo:'#e88aa6',dot:'#ffffff'},
- maple:{name:'단풍나무',leaf:'#e8692c',hi:'#ffa14d',lo:'#b9471c',dot:'#ffd84d'},
- pine:{name:'소나무',leaf:'#2e7d4a',hi:'#4fa865',lo:'#1d5a33',dot:null}};
+ apple:{name:'사과나무',type:'round',leaf:'#3f9a55',bark:'#7a4f2a',deco:'fruit',dc:'#e8392b'},
+ cherry:{name:'벚꽃나무',type:'round',leaf:'#ffaec6',bark:'#6b3f2a',deco:'flower',dc:'#ffffff'},
+ maple:{name:'단풍나무',type:'round',leaf:'#e0502b',bark:'#6b4128',deco:'fall',dc:'#ffa14d'},
+ ginkgo:{name:'은행나무',type:'oval',leaf:'#f2c230',bark:'#7a5a3a',deco:'fall',dc:'#ffe27a'},
+ citrus:{name:'귤나무',type:'round',leaf:'#2f8a4a',bark:'#6b4a2b',deco:'fruit',dc:'#ff9a1f'},
+ birch:{name:'자작나무',type:'birch',leaf:'#8fcf5a',bark:'#eeeae0',deco:'fall',dc:'#c8ec8a'},
+ willow:{name:'버드나무',type:'willow',leaf:'#7cc26a',bark:'#6b5a40',deco:null},
+ pine:{name:'소나무',type:'pine',leaf:'#2e7d4a',bark:'#6b4128',deco:'cone',dc:'#8a5a2b'},
+ xmas:{name:'크리스마스트리',type:'pine',leaf:'#1f6e43',bark:'#6b4128',deco:'xmas'},
+ palm:{name:'야자수',type:'palm',leaf:'#4caf50',bark:'#b0844f',deco:'coco',dc:'#6b4a2b'}};
 const STAGES=['씨앗','새싹','어린 나무','쑥쑥','거의 다 컸어','다 컸다!'];
+
+/* ---------- 픽셀 나무 (64x64) ---------- */
+const W=64;
+function mix(h,k){const n=parseInt(h.slice(1),16),f=v=>Math.max(0,Math.min(255,Math.round(k>0?v+(255-v)*k:v*(1+k))));return'#'+[n>>16&255,n>>8&255,n&255].map(v=>f(v).toString(16).padStart(2,'0')).join('')}
+function rng(seed){let s=(seed>>>0)||1;return()=>(s=(Math.imul(s,1664525)+1013904223)>>>0)/4294967296}
+function Buf(){this.c=new Array(W*W).fill(null);this.t=new Uint8Array(W*W)}
+Buf.prototype.set=function(x,y,col,t){x=Math.round(x);y=Math.round(y);if(x<0||y<0||x>=W||y>=W)return;this.c[y*W+x]=col;this.t[y*W+x]=t};
+Buf.prototype.at=function(x,y){return(x<0||y<0||x>=W||y>=W)?0:this.t[y*W+x]};
+const inL=(L,x,y)=>x>=0&&y>=0&&x<W&&y<W&&L[y*W+x];
+function ellipse(L,cx,cy,rx,ry,R){if(rx<1||ry<1)return;for(let y=Math.floor(cy-ry-1);y<=cy+ry+1;y++)for(let x=Math.floor(cx-rx-1);x<=cx+rx+1;x++){if(x<0||y<0||x>=W||y>=W)continue;const d=((x-cx)/rx)**2+((y-cy)/ry)**2;if(d<1+(R()-.5)*.3)L[y*W+x]=1}}
+function line(B,x1,y1,x2,y2,th,col,t=1){const n=Math.max(Math.abs(x2-x1),Math.abs(y2-y1),1);for(let i=0;i<=n;i++){const x=x1+(x2-x1)*i/n,y=y1+(y2-y1)*i/n;B.set(x,y,col,t);if(th>1)B.set(x+1,y,mix(col,-.2),t)}}
+function ground(B,cx,base){for(let dx=-17;dx<=17;dx++){const h=Math.round(2.6*Math.sqrt(Math.max(0,1-(dx/17)**2)));for(let y=base-h+1;y<=base;y++)B.set(cx+dx,y,y===base-h+1?'#9be06a':(dx+y)%5===0?'#5aa83e':'#6cc04a',4);
+  for(let y=base+1;y<=base+3;y++)B.set(cx+dx,y,y===base+1?'#7a5232':'#5e3d22',4)}}
+function trunk(B,x0,yb,H,w,bark,R,o={}){let tx=x0,ty=yb;for(let i=0;i<H;i++){const t=i/H,ww=Math.max(1,Math.round(w*(1-.35*t))+(i<2&&!o.noRoot?2-i:0)),xc=x0+(o.lean||0)*t*t,y=yb-i,xl=Math.round(xc-ww/2);
+  for(let x=xl;x<xl+ww;x++){let c=o.ring&&i%3===0?mix(bark,-.25):bark;if(x===xl)c=mix(bark,.28);else if(x===xl+ww-1)c=mix(bark,-.32);else if(R()<.14)c=mix(bark,-.22);B.set(x,y,c,1)}tx=xc;ty=y}return{x:Math.round(tx),y:ty}}
+function paintLeaves(B,L,leaf,R,dead){const hi=mix(leaf,.32),hi2=mix(leaf,.58),lo=mix(leaf,-.22),lo2=mix(leaf,-.4);
+  for(let y=0;y<W;y++)for(let x=0;x<W;x++){if(!L[y*W+x])continue;if(dead&&R()<.45)continue;let c=leaf;
+    if(!inL(L,x-1,y-1))c=hi2;else if(!inL(L,x-2,y-2)||!inL(L,x-1,y-3))c=hi;else if(!inL(L,x+1,y+1)||!inL(L,x,y+2))c=lo2;else if(!inL(L,x+2,y+2)||(!inL(L,x+3,y+3)&&(x+y)%2))c=lo;
+    else{const n=R();if(n<.11)c=lo;else if(n<.17)c=hi}
+    B.set(x,y,c,2)}}
+function interior(L,R,tries=300){for(let i=0;i<tries;i++){const x=R()*W|0,y=R()*W|0;if(inL(L,x,y)&&inL(L,x+1,y+1)&&inL(L,x-1,y-1)&&inL(L,x+2,y)&&inL(L,x,y+2))return[x,y]}return null}
+function bounds(L){let x0=W,x1=0,y1=0;for(let y=0;y<W;y++)for(let x=0;x<W;x++)if(L[y*W+x]){x0=Math.min(x0,x);x1=Math.max(x1,x);y1=Math.max(y1,y)}return{x0,x1,y1}}
+function deco(B,L,o){const{k,R,many,base}=o;if(!o.full||!k.deco)return;const n=many?1:.5;
+  const dot2=(c)=>{const p=interior(L,R);if(!p)return;const[x,y]=p;B.set(x,y,mix(c,.55),3);B.set(x+1,y,c,3);B.set(x,y+1,c,3);B.set(x+1,y+1,mix(c,-.3),3)};
+  if(k.deco==='fruit')for(let i=0;i<9*n;i++)dot2(k.dc);
+  if(k.deco==='cone')for(let i=0;i<5*n;i++){const p=interior(L,R);if(p){const[x,y]=p;B.set(x,y,mix(k.dc,.3),3);B.set(x,y+1,k.dc,3);B.set(x,y+2,mix(k.dc,-.3),3)}}
+  if(k.deco==='flower')for(let i=0;i<16*n;i++){const p=interior(L,R);if(p){const[x,y]=p;for(const[a,b]of[[0,-1],[-1,0],[1,0],[0,1]])B.set(x+a,y+b,'#ffffff',3);B.set(x,y,'#ff6f96',3)}}
+  if(k.deco==='xmas'){const cols=['#ff3b3b','#ffd84d','#5bc0ff','#ffffff'];for(let i=0;i<14*n;i++)dot2(cols[i%4]);
+    if(o.tip!=null){const sx=o.cx,sy=o.tip-2;for(const[a,b]of[[0,0],[0,-1],[0,1],[-1,0],[1,0],[0,-2],[0,2],[-2,0],[2,0],[-1,-1],[1,-1],[-1,1],[1,1]])B.set(sx+a,sy+b,Math.abs(a)+Math.abs(b)>1?'#ffb000':'#fff3a0',3)}}
+  if(k.deco==='coco'&&o.crown){for(const dx of[-2,1,-1]){const x=o.crown.x+dx,y=o.crown.y+2+(dx===-1?1:0);B.set(x,y,mix(k.dc,.3),3);B.set(x+1,y,k.dc,3);B.set(x,y+1,k.dc,3);B.set(x+1,y+1,mix(k.dc,-.3),3)}}
+  if(k.deco==='fall'||k.deco==='flower'){const b=bounds(L),c=k.deco==='flower'?'#ffd0de':k.dc;for(let i=0;i<10*n;i++){const x=b.x0+R()*(b.x1-b.x0),y=b.y1+2+R()*(base-b.y1-4);if(y<base-1){B.set(x,y,c,6);if(R()<.5)B.set(x+1,y,mix(c,-.2),6)}}
+    for(let i=0;i<6*n;i++)B.set(o.cx-14+R()*28,base-1,c,6)}}
+const SHAPES={
+ round(B,o){const{cx,base,s,R,leaf,bark,k}=o,oval=k.type==='oval';const H=Math.round(8+15*s),w=Math.max(2,Math.round(2+4*s));const top=trunk(B,cx,base,H,w,bark,R);
+  const r=Math.round(5+10*s),cy=top.y-Math.round(r*(oval?.95:.5));const L=new Uint8Array(W*W);
+  const blobs=oval?[[0,0,.8,1.3],[-.5,.35,.55,.8],[.5,.3,.55,.8],[0,-.75,.6,.7]]:[[0,0,.85,.85],[-.62,.28,.6,.58],[.62,.22,.62,.6],[-.32,-.5,.6,.6],[.36,-.45,.56,.56],[0,.45,.62,.5]];
+  for(const[bx,by]of blobs.slice(1,3))line(B,top.x,top.y+2,cx+bx*r*.8,cy+by*r,w>3?2:1,bark);
+  for(const[bx,by,rx,ry]of blobs)ellipse(L,cx+bx*r,cy+by*r,rx*r,ry*r,R);
+  paintLeaves(B,L,leaf,R,o.dead);deco(B,L,o)},
+ birch(B,o){const{cx,base,s,R,leaf,bark}=o;const H=Math.round(12+18*s),w=Math.max(2,Math.round(2+2*s));const top=trunk(B,cx,base,H,w,bark,R);
+  for(let y=base-1;y>top.y;y--)if(R()<.3){let x=cx-3;while(x<cx+3&&B.at(x,y)!==1)x++;B.set(x,y,'#2b2b2b',1);if(R()<.6)B.set(x+1,y,'#3d3d3d',1)}
+  const L=new Uint8Array(W*W),r=3+5*s,sp=5+9*s;
+  for(const sx of[-1,1])line(B,top.x,top.y+4,top.x+sx*sp*.7,top.y-sp*.3,1,mix(bark,-.15));
+  for(let i=0;i<7;i++){const an=i/7*Math.PI*2+R()*.4,d=sp*(.55+R()*.2);ellipse(L,top.x+Math.cos(an)*d,top.y-r*.9+Math.sin(an)*d*.55,r*(.7+R()*.3),r*(.6+R()*.25),R)}
+  ellipse(L,cx,top.y-r,r,r*.9,R);paintLeaves(B,L,leaf,R,o.dead);deco(B,L,o)},
+ willow(B,o){const{cx,base,s,R,leaf,bark}=o;const H=Math.round(8+13*s),w=Math.max(2,Math.round(2+4*s));const top=trunk(B,cx,base,H,w,bark,R);
+  const r=Math.round(5+11*s),cy=top.y-Math.round(r*.35),L=new Uint8Array(W*W);ellipse(L,cx,cy,r*1.1,r*.72,R);
+  for(let x=Math.round(cx-r*1.15);x<=cx+r*1.15;x+=2){const len=r*(.7+R()*.8);for(let y=cy;y<Math.min(cy+len,base-2);y++){const xx=x+Math.round(Math.sin(y*.35+x)*.6);if(xx>=0&&xx<W&&y>=0&&y<W)L[y*W+xx]=1}}
+  paintLeaves(B,L,leaf,R,o.dead)},
+ pine(B,o){const{cx,base,s,R,leaf,bark}=o;const H=Math.round(4+5*s);const top=trunk(B,cx,base,H,Math.max(2,Math.round(2+2*s)),bark,R);
+  const L=new Uint8Array(W*W),tiers=s>.7?4:3,th=Math.round(6+9*s);let y0=top.y+2,hw=Math.round(5+12*s),tip=y0;
+  for(let t=0;t<tiers;t++){for(let i=0;i<th;i++){const y=y0-i,half=Math.round(hw*(1-i/th))+(i%3===0?1:0)-(i%3===2&&i>1?1:0);for(let x=cx-half;x<=cx+half;x++)if(x>=0&&x<W&&y>=0)L[y*W+x]=1;tip=y}y0-=Math.round(th*.55);hw=Math.round(hw*.76)}
+  o.tip=tip;paintLeaves(B,L,leaf,R,o.dead);deco(B,L,o)},
+ palm(B,o){const{cx,base,s,R,leaf,bark}=o;const H=Math.round(10+20*s);const top=trunk(B,cx-2,base,H,Math.max(2,Math.round(2+2*s)),bark,R,{lean:5*s,ring:true});
+  const L=new Uint8Array(W*W),len=5+13*s;
+  for(const[dir,f,up]of[[-1,1,.5],[1,1,.45],[-1,.75,1.1],[1,.8,1.2],[-1,.55,-.1],[1,.6,0],[0,.5,1.6]]){const Ln=len*f;
+    for(let t=0;t<=1;t+=1/(Ln*2.5)){const x=top.x+(dir||.15)*Ln*t,y=top.y-Ln*up*t*.6+Ln*.75*t*t,xi=Math.round(x),yi=Math.round(y);
+      for(const[a,b]of[[0,0],[0,1]])if(xi+a>=0&&xi+a<W&&yi+b>=0&&yi+b<W)L[(yi+b)*W+xi+a]=1;
+      if(Math.round(t*Ln*2.5)%3===0&&t>.15)for(let d=2;d<4;d++)if(yi+d<W&&yi+d>=0)L[(yi+d)*W+xi]=1}}
+  ellipse(L,top.x,top.y,2.2,1.6,R);o.crown=top;paintLeaves(B,L,leaf,R,o.dead);deco(B,L,o)}};
+SHAPES.oval=SHAPES.round;
+function outline(B){const out=[];for(let y=0;y<W;y++)for(let x=0;x<W;x++){const i=y*W+x;if(B.t[i]&&B.t[i]!==6)continue;
+  for(const[a,b]of[[1,0],[-1,0],[0,1],[0,-1]]){const t=B.at(x+a,y+b);if(t>=1&&t<=3){out.push([i,mix(B.c[(y+b)*W+x+a],-.58)]);break}}}
+  for(const[i,c]of out){B.c[i]=c;B.t[i]=5}}
+function draw(ctx,kind,stage,dead,seed=0){const k=KINDS[kind]||KINDS.apple,R=rng(seed*7919+kind.length*131+stage*17+1),B=new Buf(),cx=32,base=56;
+  ground(B,cx,base);const leaf=dead?'#9c8255':k.leaf,bark=dead?'#6e5a44':k.bark;
+  if(stage===0){for(const[x,y,c]of[[31,55,'#8a5a2b'],[32,55,'#6b4128'],[33,55,'#5a3620'],[31,54,'#b07a40'],[32,54,'#8a5a2b'],[32,53,'#a8743c']])B.set(x,y,c,1)}
+  else if(stage===1){for(let y=base;y>base-8;y--)B.set(cx,y,dead?bark:'#4f9a33',1);
+    for(const[x,y]of[[cx-1,base-6],[cx-2,base-6],[cx-3,base-7],[cx-2,base-7],[cx-4,base-7],[cx+1,base-8],[cx+2,base-8],[cx+3,base-9],[cx+2,base-9],[cx+4,base-9]])B.set(x,y,dead?leaf:'#5cb33f',2);
+    B.set(cx-3,base-8,dead?leaf:'#8fdc5f',2);B.set(cx+3,base-10,dead?leaf:'#8fdc5f',2)}
+  else{const o={cx,base,s:[0,0,.38,.6,.82,1][stage],R,leaf,bark,dead,k,full:stage>=4&&!dead,many:stage===5};SHAPES[k.type](B,o);
+    if(dead)for(let i=0;i<8;i++)B.set(cx-14+R()*28,base-1-(R()<.3?1:0),leaf,6)}
+  outline(B);ctx.clearRect(0,0,W,W);for(let i=0;i<W*W;i++)if(B.c[i]){ctx.fillStyle=B.c[i];ctx.fillRect(i%W,i/W|0,1,1)}}
+
 const $=id=>document.getElementById(id);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')};
-
 let st={min:25,kind:'apple',run:null,forest:[]};
 try{const s=JSON.parse(localStorage.getItem(KEY));if(s&&Array.isArray(s.forest))st=Object.assign(st,s)}catch(e){}
+if(!KINDS[st.kind])st.kind='apple';
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(st))}catch(e){}};
-
-/* 픽셀 나무 그리기 (48x48) */
-function px(c,x,y,w=1,h=1,col){c.fillStyle=col;c.fillRect(x,y,w,h)}
-function blob(c,cx,cy,r,col){for(let y=-r;y<=r;y++){const w=Math.round(Math.sqrt(r*r-y*y));px(c,cx-w,cy+y,w*2+1,1,col)}}
-function draw(c,kind,stage,dead){
-  const k=KINDS[kind]||KINDS.apple,S=c.canvas.width;c.clearRect(0,0,S,S);
-  const g=S-6,mid=S/2|0;
-  px(c,4,g,S-8,2,'#6b4a2b');px(c,6,g-1,S-12,1,'#8fcf5a');
-  const leaf=dead?'#a08a5c':k.leaf,hi=dead?'#bba774':k.hi,lo=dead?'#7d6a44':k.lo,bark=dead?'#6e5a40':'#7a4f2a';
-  if(stage===0){px(c,mid-2,g-2,4,2,'#8a5a2b');px(c,mid-1,g-3,2,1,'#a8743c');return}
-  if(stage===1){px(c,mid,g-6,1,6,dead?bark:'#4f9a33');px(c,mid-3,g-7,3,2,leaf);px(c,mid+1,g-8,3,2,hi);return}
-  const H=[0,0,9,14,18,21][stage],R=[0,0,5,8,11,13][stage];
-  px(c,mid-1,g-H,3,H,bark);px(c,mid-2,g-2,5,2,bark);px(c,mid+1,g-H,1,H,'#5e3b1d');
-  const cy=g-H-R/2|0;
-  if(kind==='pine'&&!dead){for(let i=0;i<3;i++){const w=R-i*3,y=cy+R/2-i*(R/2.2);for(let j=0;j<=w;j++)px(c,mid-w+j,y-j/1.4|0,(w-j)*2+1,1,j%3?leaf:lo)}px(c,mid-1,cy-R-2,3,2,hi);return}
-  blob(c,mid,cy,R,lo);blob(c,mid-1,cy-1,R-1,leaf);blob(c,mid-R/3|0,cy-R/3|0,R/2|0,hi);
-  if(dead){for(let i=0;i<5;i++)px(c,mid-R+((i*7)%(2*R)),g-1,1,1,leaf);return}
-  if(stage>=4&&k.dot){let s=kind.length*7;for(let i=0;i<(stage===5?9:4);i++){s=(s*31+11)%97;const a=s/97*6.28,r=(s%7)/7*(R-2);px(c,mid+Math.cos(a)*r|0,cy+Math.sin(a)*r|0,2,2,k.dot)}}
-}
 const big=$('tree').getContext('2d');
 
 /* 버튼 */
@@ -141,22 +202,22 @@ const msg=(t,bad)=>{$('msg').textContent=t;$('msg').classList.toggle('bad',!!bad
 function chime(){try{if(!audio)return;[523,659,784,1047].forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.06,audio.currentTime+i*.15);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+i*.15+.3);o.connect(g).connect(audio.destination);o.start(audio.currentTime+i*.15);o.stop(audio.currentTime+i*.15+.32)})}catch(e){}}
 $('go').onclick=()=>{
   if(!st.run){try{audio=audio||new (window.AudioContext||window.webkitAudioContext)()}catch(e){}
-    const now=Date.now();st.run={start:now,end:now+st.min*60000/SPEED,min:st.min,kind:st.kind};save();msg('');chips();return}
-  if(Date.now()<sure){st.forest.push({d:today(),kind:st.run.kind,min:0,dead:true});st.run=null;sure=0;save();chips();msg('나무가 시들었어… 다음엔 끝까지 해 보자.',true);idle();grove();return}
+    const now=Date.now();st.run={start:now,end:now+st.min*60000/SPEED,min:st.min,kind:st.kind,seed:now%100000};save();msg('');chips();return}
+  if(Date.now()<sure){st.forest.push({d:today(),kind:st.run.kind,min:0,dead:true,seed:st.run.seed});st.run=null;sure=0;save();chips();msg('나무가 시들었어… 다음엔 끝까지 해 보자.',true);idle();grove();return}
   sure=Date.now()+3000;msg('정말 포기할래? 3초 안에 한 번 더 누르면 나무가 시들어.',true)};
 $('clear').onclick=()=>{st.forest=st.forest.filter(t=>t.d!==today());save();grove()};
 
 const fmt=ms=>{const s=Math.max(0,Math.ceil(ms/1000*SPEED));return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
-function idle(){$('time').textContent=fmt(st.min*60000/SPEED);$('prog').style.width='0';draw(big,st.kind,0,false);$('stageName').textContent=STAGES[0];
+function idle(){$('time').textContent=fmt(st.min*60000/SPEED);$('prog').style.width='0';draw(big,st.kind,5,false);$('stageName').textContent=KINDS[st.kind].name+' 미리보기';big.stage=-1;
   $('go').textContent='집중 시작';$('go').className='go';document.title='집중 숲 타이머'}
-function done(){const r=st.run;st.forest.push({d:today(),kind:r.kind,min:r.min,dead:false});st.run=null;save();chips();chime();
-  draw(big,r.kind,5,false);$('stageName').textContent=STAGES[5];$('prog').style.width='100%';$('time').textContent='00:00';
+function done(){const r=st.run;st.forest.push({d:today(),kind:r.kind,min:r.min,dead:false,seed:r.seed});st.run=null;save();chips();chime();
+  draw(big,r.kind,5,false,r.seed);$('stageName').textContent=STAGES[5];$('prog').style.width='100%';$('time').textContent='00:00';
   $('go').textContent='한 그루 더 키우기';$('go').className='go';msg(`${KINDS[r.kind].name} 한 그루 완성! ${r.min}분 집중했어.`);document.title='🌳 완성! · 집중 숲 타이머';grove()}
 function tick(){
   if(st.run){const now=Date.now(),r=st.run;if(now>=r.end){done();return}
     const p=(now-r.start)/(r.end-r.start),stage=Math.min(4,Math.floor(p*5));
     $('time').textContent=fmt(r.end-now);$('prog').style.width=(p*100).toFixed(1)+'%';
-    if(big.stage!==stage){draw(big,r.kind,stage,false);big.stage=stage;$('stageName').textContent=STAGES[stage]}
+    if(big.stage!==stage){draw(big,r.kind,stage,false,r.seed);big.stage=stage;$('stageName').textContent=STAGES[stage]}
     const sureNow=Date.now()<sure;$('go').textContent=sureNow?'진짜 포기':'포기하기';$('go').className='go '+(sureNow?'sure':'stop');
     if(!sureNow&&$('msg').classList.contains('bad')&&sure)msg(''),sure=0;
     document.title=fmt(r.end-now)+' · 집중 숲 타이머'}
@@ -164,7 +225,7 @@ function tick(){
 function grove(){const t=today(),list=st.forest.filter(x=>x.d===t);
   $('sMin').textContent=list.reduce((a,x)=>a+x.min,0)+'분';$('sTree').textContent=list.filter(x=>!x.dead).length;$('sAll').textContent=st.forest.filter(x=>!x.dead).length;
   const g=$('grove');g.innerHTML=list.length?'':'<p class="empty">아직 심은 나무가 없어. 첫 그루를 키워 보자!</p>';
-  list.forEach(x=>{const f=document.createElement('figure'),c=document.createElement('canvas');c.width=c.height=48;draw(c.getContext('2d'),x.kind,5,x.dead);f.append(c);const cap=document.createElement('figcaption');cap.textContent=x.dead?'시든 나무':(KINDS[x.kind]?.name||'')+' · '+x.min+'분';f.append(cap);g.append(f)})}
+  list.forEach(x=>{const f=document.createElement('figure'),c=document.createElement('canvas');c.width=c.height=64;draw(c.getContext('2d'),x.kind,5,x.dead,x.seed||0);f.append(c);const cap=document.createElement('figcaption');cap.textContent=x.dead?'시든 나무':(KINDS[x.kind]?.name||'')+' · '+x.min+'분';f.append(cap);g.append(f)})}
 
 chips();grove();
 if(st.run){big.stage=-1;tick()}else idle();
