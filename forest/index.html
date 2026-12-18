@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>집중 숲 타이머</title>
+<meta name="claude:search" content="집중하는 동안 픽셀 나무가 자라는 공부 타이머. 10분부터 120분까지 고를 수 있고, 오래 집중할수록 등급이 높은 나무가 자라며 새 나무 종류가 열린다. 다 키운 나무는 오늘의 숲에 모인다. 뽀모도로 타이머, 포레스트 앱 같은 집중 도구.">
 <meta name="description" content="집중하는 동안 픽셀 나무가 자라는 공부 타이머. 다 키운 나무는 오늘의 숲에 심어진다.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;600;700&family=Press+Start+2P&display=swap" rel="stylesheet">
@@ -34,9 +35,13 @@ header p{margin:6px 0 0;color:var(--soft)}
 
 <style>
 .main{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:0;border:3px solid var(--line);border-radius:28px;overflow:hidden;background:var(--leaf)}
-.scene{background:linear-gradient(var(--sky) 62%,transparent 62%);display:grid;place-items:center;padding:20px;position:relative}
-#tree{width:min(100%,384px);aspect-ratio:1}
-#stageName{position:absolute;left:16px;top:14px;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:2px 12px;font-weight:700;font-size:14px}
+.scene{background:#4fb3f2;display:grid;place-items:center;padding:20px;position:relative;overflow:hidden}
+#sky{position:absolute;inset:0;width:100%;height:100%;display:block}
+#tree{width:min(100%,384px);aspect-ratio:1;position:relative;transition:filter .6s}
+
+
+#skyName{left:auto!important;top:auto!important;right:16px;bottom:14px}
+#stageName,#skyName{z-index:2;position:absolute;left:16px;top:14px;background:var(--bg);border:2px solid var(--line);border-radius:999px;padding:2px 12px;font-weight:700;font-size:14px}
 .panel{padding:26px 26px 24px;display:flex;flex-direction:column;gap:16px;justify-content:center}
 #time{font-family:"Press Start 2P",monospace;font-size:clamp(40px,7vw,64px);line-height:1;letter-spacing:-2px}
 .bar{height:16px;border:3px solid var(--line);border-radius:999px;overflow:hidden;background:var(--bg)}
@@ -61,13 +66,14 @@ header p{margin:6px 0 0;color:var(--soft)}
 </style>
 <main class="wrap">
   <section class="main">
-    <div class="scene"><span id="stageName">씨앗</span><canvas id="tree" width="64" height="64" aria-label="자라는 나무"></canvas></div>
+    <div class="scene"><canvas id="sky" aria-hidden="true"></canvas><span id="stageName">씨앗</span><span id="skyName"></span><canvas id="tree" width="64" height="64" aria-label="자라는 나무"></canvas></div>
     <div class="panel">
       <div id="time">25:00</div>
       <div class="bar"><i id="prog"></i></div>
       <div class="row" id="mins"><b>집중 시간 · 길게 할수록 더 멋진 나무가 자라</b></div>
       <p class="grades" id="grades"></p>
       <div class="row" id="kinds"><b>키울 나무 · 오래 할수록 더 많은 나무가 열려</b></div>
+      <div class="row" id="bgm"><b>배경음악 · 집중할 때 잔잔하게</b></div>
       <div class="row"><button class="go" id="go">집중 시작</button></div>
       <p id="msg" role="status"></p>
     </div>
@@ -210,6 +216,26 @@ $('mins').onclick=e=>{const b=e.target.closest('button');if(!b||st.run)return;st
 $('kinds').onclick=e=>{const b=e.target.closest('button');if(!b||st.run||b.disabled)return;st.kind=b.dataset.k;save();chips();idle()};
 
 let audio=null,sure=0;
+/* ---------- 배경음악 (브라우저에서 직접 만드는 소리) ---------- */
+const BGMS=[['off','끄기'],['calm','잔잔한 선율'],['rain','빗소리'],['both','선율 + 빗소리']];
+$('bgm').insertAdjacentHTML('beforeend',BGMS.map(([k,v])=>`<button class="chip" data-b="${k}">${v}</button>`).join(''));
+const bgmChips=()=>document.querySelectorAll('#bgm .chip').forEach(b=>b.setAttribute('aria-pressed',b.dataset.b===(st.bgm||'off')));
+let bgm=null;
+function stopBgm(){if(!bgm)return;const b=bgm;bgm=null;clearInterval(b.t);try{b.g.gain.setTargetAtTime(0,audio.currentTime,.3)}catch(e){}setTimeout(()=>{b.src.forEach(n=>{try{n.stop()}catch(e){}});try{b.g.disconnect()}catch(e){}},1500)}
+function startBgm(kind){stopBgm();if(!kind||kind==='off')return;let A;try{audio=audio||new (window.AudioContext||window.webkitAudioContext)();A=audio;if(A.state==='suspended')A.resume()}catch(e){return}
+ const g=A.createGain();g.gain.value=0;g.gain.setTargetAtTime(1,A.currentTime,1);g.connect(A.destination);const b={g,src:[],t:0};bgm=b;
+ if(kind==='rain'||kind==='both'){const len=A.sampleRate*3,buf=A.createBuffer(1,len,A.sampleRate),d=buf.getChannelData(0);let br=0;for(let i=0;i<len;i++){const w=Math.random()*2-1;br=(br+.02*w)/1.02;d[i]=w*.35+br*2.2+(Math.random()<.0004?(Math.random()-.5)*1.5:0)}
+  const s=A.createBufferSource();s.buffer=buf;s.loop=true;const hp=A.createBiquadFilter();hp.type='highpass';hp.frequency.value=180;const lp=A.createBiquadFilter();lp.type='lowpass';lp.frequency.value=2200;const rg=A.createGain();rg.gain.value=kind==='both'?.1:.16;s.connect(hp).connect(lp).connect(rg).connect(g);s.start();b.src.push(s)}
+ if(kind==='calm'||kind==='both'){const dl=A.createDelay(1),fb=A.createGain(),dlp=A.createBiquadFilter(),mg=A.createGain();dl.delayTime.value=.42;fb.gain.value=.38;dlp.type='lowpass';dlp.frequency.value=1800;
+  mg.connect(g);mg.connect(dl);dl.connect(dlp).connect(fb).connect(dl);dlp.connect(g);
+  const CH=[[48,55,64],[45,52,60],[41,48,57],[43,50,59]],SC=[60,62,64,67,69,72,74,76],hz=n=>440*2**((n-69)/12);let step=0,last=64;
+  const note=(n,at,dur,vol,type)=>{const o=A.createOscillator(),e=A.createGain();o.type=type;o.frequency.value=hz(n);e.gain.setValueAtTime(0,at);e.gain.linearRampToValueAtTime(vol,at+(dur>3?1.2:.02));e.gain.exponentialRampToValueAtTime(.0001,at+dur);o.connect(e).connect(mg);o.start(at);o.stop(at+dur+.1)};
+  const beat=()=>{if(bgm!==b)return;const at=A.currentTime+.05;if(step%16===0)CH[(step/16|0)%4].forEach(n=>note(n,at,7,.025,'sine'));
+   if(step%2===0&&Math.random()<.6){const i=SC.indexOf(last),j=Math.max(0,Math.min(SC.length-1,i+[-2,-1,-1,1,1,2][Math.random()*6|0]));last=SC[j];note(last,at,2.2,.045,'triangle')}step++};
+  beat();b.t=setInterval(beat,400)}}
+$('bgm').onclick=e=>{const b=e.target.closest('button');if(!b)return;st.bgm=b.dataset.b;save();bgmChips();startBgm(st.bgm)};
+bgmChips();
+if(st.bgm&&st.bgm!=='off'){const resume=()=>{if(!bgm)startBgm(st.bgm)};addEventListener('pointerdown',resume,{once:true});addEventListener('keydown',resume,{once:true})}
 const msg=(t,bad)=>{$('msg').textContent=t;$('msg').classList.toggle('bad',!!bad)};
 function chime(){try{if(!audio)return;[523,659,784,1047].forEach((f,i)=>{const o=audio.createOscillator(),g=audio.createGain();o.type='square';o.frequency.value=f;g.gain.setValueAtTime(.06,audio.currentTime+i*.15);g.gain.exponentialRampToValueAtTime(.001,audio.currentTime+i*.15+.3);o.connect(g).connect(audio.destination);o.start(audio.currentTime+i*.15);o.stop(audio.currentTime+i*.15+.32)})}catch(e){}}
 $('go').onclick=()=>{
@@ -225,7 +251,7 @@ function idle(){$('time').textContent=fmt(st.min*60000/SPEED);$('prog').style.wi
 function done(){const r=st.run;const gr=r.grade??gradeOf(r.min);st.forest.push({d:today(),kind:r.kind,min:r.min,dead:false,seed:r.seed,grade:gr});st.run=null;save();chips();chime();
   draw(big,r.kind,5,false,r.seed,gr);$('stageName').textContent=GRADES[gr].name+' 완성!';$('prog').style.width='100%';$('time').textContent='00:00';
   $('go').textContent='한 그루 더 키우기';$('go').className='go';msg(`${GRADES[gr].name} 등급 ${KINDS[r.kind].name} 완성! ${r.min}분 집중했어.`);document.title='🌳 완성! · 집중 숲 타이머';grove()}
-function tick(){
+function tick(){skyTick();
   if(st.run){const now=Date.now(),r=st.run;if(now>=r.end){done();return}
     const p=(now-r.start)/(r.end-r.start),stage=Math.min(4,Math.floor(p*5));
     $('time').textContent=fmt(r.end-now);$('prog').style.width=(p*100).toFixed(1)+'%';
@@ -238,6 +264,62 @@ function grove(){const t=today(),list=st.forest.filter(x=>x.d===t);
   $('sMin').textContent=list.reduce((a,x)=>a+x.min,0)+'분';$('sTree').textContent=list.filter(x=>!x.dead).length;$('sAll').textContent=st.forest.filter(x=>!x.dead).length;
   const g=$('grove');g.innerHTML=list.length?'':'<p class="empty">아직 심은 나무가 없어. 첫 그루를 키워 보자!</p>';
   list.forEach(x=>{const f=document.createElement('figure'),c=document.createElement('canvas');c.width=c.height=64;draw(c.getContext('2d'),x.kind,5,x.dead,x.seed||0,x.grade??gradeOf(x.min||25));f.append(c);const cap=document.createElement('figcaption');cap.textContent=x.dead?'시든 나무':GRADES[x.grade??gradeOf(x.min)].name+' · '+x.min+'분';f.append(cap);g.append(f)})}
+
+/* ---------- 시간대 배경 ---------- */
+const sky=$('sky'),sc=sky.getContext('2d'),scene=sky.parentElement,PX=6,still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const PH={
+ dawn:{name:'아침',sky:['#7d8fd8','#f6a98f','#ffe3a6'],far:'#b392b0',near:'#86aa78',grass:'#78b85a',cloud:'#fff0e6'},
+ day:{name:'낮',sky:['#4fb3f2','#8fd3ff','#d4f3ff'],far:'#9fd39a',near:'#7cc262',grass:'#74c255',cloud:'#ffffff'},
+ dusk:{name:'해질녘',sky:['#40418f','#d9607a','#ffb36b'],far:'#7d5683',near:'#566f52',grass:'#4f8a45',cloud:'#ffc3b0'},
+ night:{name:'밤',sky:['#070d26','#14214d','#2a3a6e'],far:'#1c2a4d',near:'#163428',grass:'#1d4a30',cloud:'#2d3c66'}};
+const phaseOf=h=>h>=5&&h<7?'dawn':h>=7&&h<17?'day':h>=17&&h<19?'dusk':'night';
+Object.assign(PH.dawn,{dark:.3,warm:1});Object.assign(PH.day,{dark:0,warm:0});Object.assign(PH.dusk,{dark:.3,warm:1});Object.assign(PH.night,{dark:1,warm:0});
+const KEYS=[[0,'night'],[5,'night'],[6.3,'dawn'],[7.6,'day'],[16.4,'day'],[17.8,'dusk'],[19.2,'night'],[24,'night']];
+function blend(h){let i=0;while(h>=KEYS[i+1][0])i++;const[a0,A]=KEYS[i],[b0,B]=KEYS[i+1],t=(h-a0)/(b0-a0),X=PH[A],Y=PH[B],c=(x,y)=>lerpC(x,y,t),n=(x,y)=>x+(y-x)*t;
+ return{sky:X.sky.map((s,j)=>c(s,Y.sky[j])),far:c(X.far,Y.far),near:c(X.near,Y.near),grass:c(X.grass,Y.grass),cloud:c(X.cloud,Y.cloud),dark:n(X.dark,Y.dark),warm:n(X.warm,Y.warm)}}
+const MOONS=['달 없는 밤','초승달','상현달','차오르는 달','보름달','기우는 달','하현달','그믐달'];
+const moonF=()=>((Date.now()/864e5-10962.76)%29.530589+29.530589)%29.530589/29.530589;
+const CRATER=new Set(['-2,-1','1,2','2,-2','-1,3','0,0']);
+function moon(cx,cy,bg){const f=moonF(),k=Math.cos(2*Math.PI*f),r=5,lit='#fff4c9',dim=lerpC(bg,lit,.16);disc(cx,cy,r+2,lerpC(bg,lit,.1));
+ for(let dy=-r;dy<=r;dy++){const hw=Math.sqrt(r*r-dy*dy),m=Math.round(hw);for(let dx=-m;dx<=m;dx++){const nx=hw?dx/hw:0,on=f<.5?nx>k:nx<-k;sc.fillStyle=on?(CRATER.has(dx+','+dy)?'#e6d9a8':lit):dim;sc.fillRect(Math.round(cx+dx),Math.round(cy+dy),1,1)}}}
+function lerpC(a,b,t){const A=parseInt(a.slice(1),16),B=parseInt(b.slice(1),16);return'#'+[16,8,0].map(s=>Math.round((A>>s&255)*(1-t)+(B>>s&255)*t).toString(16).padStart(2,'0')).join('')}
+function disc(cx,cy,r,c){sc.fillStyle=c;for(let dy=-r;dy<=r;dy++){const hw=Math.round(Math.sqrt(r*r-dy*dy));sc.fillRect(Math.round(cx-hw),Math.round(cy+dy),hw*2+1,1)}}
+function drawSky(){
+ const r=scene.getBoundingClientRect();if(!r.width)return;
+ const w=Math.ceil(r.width/PX),h=Math.ceil(r.height/PX);if(sky.width!==w||sky.height!==h){sky.width=w;sky.height=h}
+ const tr=$('tree').getBoundingClientRect(),hz=Math.min(h-2,Math.round((tr.top-r.top+tr.height*54/64)/PX));
+ const d=new Date(),hr=d.getHours()+d.getMinutes()/60,ph=phaseOf(hr),P=blend(hr),dark=P.dark,night=dark>.6,sec=still?0:Date.now()/1000|0,R=rng(4242);
+ const box=(x,y,a,b,c)=>{sc.fillStyle=c;sc.fillRect(Math.round(x),Math.round(y),a,b)};
+ const band=y=>{const t=Math.max(0,Math.min(.99,y/hz));return t<.5?lerpC(P.sky[0],P.sky[1],t*2):lerpC(P.sky[1],P.sky[2],(t-.5)*2)};
+ sc.clearRect(0,0,w,h);
+ for(let y=0;y<hz;y++)box(0,y,w,1,band(y));
+ for(let i=0;i<w*hz/160;i++){const x=R()*w,y=R()*hz*.8,tw=(i*7+sec)%9;if(i%10/10>=dark*1.6-.5)continue;if(tw)box(x,y,1,1,tw<4?'#ffffff':'#8ea2dc');}
+ const up=hr>=5&&hr<19,p=up?(hr-5)/14:((hr-19+24)%24)/10,bx=w*(.12+.76*p),by=hz*(.78-.62*Math.sin(Math.PI*p));
+ if(!up)moon(bx,by,band(by));
+ if(up){const sunC=lerpC('#ffd84d','#ff8a3d',P.warm);disc(bx,by,6,lerpC(band(by),'#fff3a0',.35));
+  if(P.warm<.4)for(let i=0;i<8;i++){const a=(i*45+(sec%2)*22.5)*Math.PI/180;box(bx+Math.cos(a)*8,by+Math.sin(a)*8,1,1,'#fff3a0')}
+  disc(bx,by,4,sunC);disc(bx-1,by-1,2,mix(sunC,.4))}
+ const nc=Math.max(2,w/45|0);for(let i=0;i<nc;i++){const s=2+R()*3|0,x0=R()*(w+40),y=4+R()*hz*.45,x=((x0+sec*.12*(1+i%3*.4))%(w+40))-20;if(night&&i%2)continue;
+  box(x,y,s*5,s,P.cloud);box(x+s,y-s,s*3,s,P.cloud);box(x+s*2,y-s*2+1,s,Math.max(1,s-1),P.cloud);box(x,y+s-1,s*5,1,mix(P.cloud,-.12))}
+ 
+ const farY=x=>Math.round(hz-h*.13-3*Math.sin(x*.05+1));
+ for(let x=0;x<w;x++){const f=farY(x);box(x,f,1,hz-f+1,P.far);box(x,f,1,1,mix(P.far,.15))}
+ 
+ 
+ 
+ 
+ for(let x=0;x<w;x++){const n=Math.round(hz-h*.05-2*Math.sin(x*.06+3));box(x,n,1,hz-n+1,P.near);box(x,n,1,1,mix(P.near,.18))}
+ box(0,hz,w,h-hz,P.grass);
+ 
+ 
+ 
+ if(night&&!still){const k=sec/17|0,q=sec%17;if(q<2&&k%2===0){const S=rng(k*977+5),sx=w*(.35+S()*.55)-q*7,sy=3+S()*hz*.3+q*3;for(let j=0;j<7;j++)box(sx+j,sy-j*.5,1,1,lerpC('#ffffff',band(Math.max(0,sy-j*.5)),j/7))}}
+ $('tree').style.filter=`brightness(${(1-.22*dark).toFixed(2)}) saturate(${(1-.15*dark).toFixed(2)}) sepia(${(.15*P.warm).toFixed(2)})`;
+ scene.dataset.ph=ph;$('skyName').textContent=PH[ph].name+(up?'':' · '+MOONS[Math.round(moonF()*8)%8])+' · '+String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0')}
+let lastSky=-1;
+function skyTick(){const s=Date.now()/1000|0;if(s!==lastSky){lastSky=s;drawSky()}}
+try{new ResizeObserver(drawSky).observe(scene)}catch(e){addEventListener('resize',drawSky)}
+drawSky();
 
 chips();grove();
 if(st.run){big.stage=-1;tick()}else idle();
